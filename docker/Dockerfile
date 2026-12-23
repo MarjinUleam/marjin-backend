@@ -1,4 +1,4 @@
-# Imagen del backend de MARJIN. Contexto de construcción: la carpeta Backend/.
+# Imagen del backend de MARJIN. Contexto de construcción: la raíz del repositorio (ver .dockerignore).
 FROM python:3.13-slim
 
 ENV PYTHONUNBUFFERED=1 \

@@ -5,7 +5,11 @@ API de MARJIN, sistema para planificar y dar seguimiento al trabajo contable y t
 ## Estructura
 
 ```text
-Backend/    API (app/, alembic/, scripts/, tests/, seed.py)
+app/        API (rutas, servicios, repositorios, modelos)
+alembic/    Migraciones de la base de datos
+scripts/    Importaciones puntuales
+tests/      Pruebas
+seed.py     Roles y cuentas iniciales
 docker/     Instalación con Docker: API + PostgreSQL + tareas diarias + respaldos
 deploy/     Instalación nativa en Ubuntu/Debian con systemd (sin Docker)
 docs/       Guía de instalación en máquinas virtuales
@@ -23,7 +27,6 @@ Ambas generan las claves al azar, aplican las migraciones y crean las cuentas in
 ## Desarrollo local
 
 ```bash
-cd Backend
 python -m venv venv
 ./venv/bin/pip install -r requirements-dev.txt     # en Windows: .\venv\Scripts\python.exe -m pip ...
 cp .env.example .env                               # completa DATABASE_URL y SECRET_KEY
@@ -36,11 +39,11 @@ Documentación interactiva en `http://127.0.0.1:8000/docs`. Pruebas: `python -m 
 
 ## Datos privados
 
-El lote de clientes `Backend/datos/clientes_preparados.json` **no forma parte de este repositorio** (contiene datos reales). El importador `Backend/scripts/cargar_clientes.py` acepta su ruta con `--archivo`.
+El lote de clientes `datos/clientes_preparados.json` **no forma parte de este repositorio** (contiene datos reales). El importador `scripts/cargar_clientes.py` acepta su ruta con `--archivo`.
 
 ## Pruebas de integración con el escritorio
 
-`Backend/tests/integracion_roles_postgres.py` necesita el escritorio. Clona `marjin-desktop` junto a este repositorio, ejecuta `npm ci` allí o indica su ruta con la variable `MARJIN_DESKTOP_DIR`.
+`tests/integracion_roles_postgres.py` necesita el escritorio. Clona `marjin-desktop` junto a este repositorio, ejecuta `npm ci` allí o indica su ruta con la variable `MARJIN_DESKTOP_DIR`.
 
 ## Licencia
 

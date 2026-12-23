@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 
 command -v docker >/dev/null || { echo "ERROR: Docker no está instalado."; exit 1; }
 docker compose version >/dev/null 2>&1 || { echo "ERROR: falta el plugin 'docker compose'."; exit 1; }
-[ -f ../Backend/requirements.txt ] || { echo "ERROR: no encuentro ../Backend (esta carpeta debe estar dentro de Marjin/)."; exit 1; }
+[ -f ../requirements.txt ] || { echo "ERROR: no encuentro ../requirements.txt (docker/ debe estar dentro del repositorio marjin-backend)."; exit 1; }
 
 sed -i 's/\r$//' tareas-diarias.sh respaldar.sh iniciar.sh 2>/dev/null || true
 

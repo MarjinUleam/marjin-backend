@@ -1,6 +1,6 @@
 r"""Jornada real por HTTP y Electron, con PostgreSQL y archivos desechables.
 
-Ejecutar desde Backend: .\venv\Scripts\python.exe tests\integracion_roles_postgres.py
+Ejecutar desde la raíz del repositorio: .\venv\Scripts\python.exe tests\integracion_roles_postgres.py
 Nunca escribe en DATABASE_URL: crea y elimina exclusivamente marjin_qa_roles_*.
 Las credenciales y los tokens de la simulación no se guardan en el informe.
 """
@@ -28,9 +28,9 @@ from uuid import uuid4
 
 BACKEND = Path(__file__).resolve().parents[1]
 ROOT = BACKEND.parent
-# Escritorio: carpeta Frontend/ (repositorio único), o el repositorio marjin-desktop
-# clonado junto a este, o la ruta indicada en MARJIN_DESKTOP_DIR.
-FRONTEND = Path(os.environ.get("MARJIN_DESKTOP_DIR") or (ROOT / "Frontend" if (ROOT / "Frontend").is_dir() else ROOT.parent / "marjin-desktop"))
+# Escritorio: repositorio marjin-desktop clonado junto a este,
+# o la ruta indicada en MARJIN_DESKTOP_DIR.
+FRONTEND = Path(os.environ.get("MARJIN_DESKTOP_DIR") or ROOT / "marjin-desktop")
 sys.path.insert(0, str(BACKEND))
 
 from sqlalchemy import create_engine, inspect, select, text  # noqa: E402

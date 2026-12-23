@@ -27,7 +27,7 @@ paso() { echo; echo "==> $*"; }
 falla() { echo "ERROR: $*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || falla "ejecútalo con sudo:  sudo bash deploy/instalar.sh"
-[ -d "$REPO/Backend/app" ] || falla "no encuentro la carpeta Backend/ junto a deploy/ ($REPO)."
+[ -d "$REPO/app" ] || falla "no encuentro la carpeta app/ junto a deploy/ ($REPO)."
 command -v apt-get >/dev/null || falla "este instalador es para Ubuntu/Debian (necesita apt-get)."
 if [ -r /etc/os-release ]; then
     . /etc/os-release
@@ -67,7 +67,9 @@ paso "Copiando el código a $DIR_APP"
 rsync -a --delete \
     --exclude 'venv/' --exclude '__pycache__/' --exclude '*.pyc' --exclude '.pytest_cache/' \
     --exclude 'tests/' --exclude '.env' --exclude '.env.*' --exclude 'uploads/' \
-    "$REPO/Backend/" "$DIR_APP/backend/"
+    --exclude '/deploy/' --exclude '/docker/' --exclude '/docs/' --exclude '/.git/' --exclude '/.github/' \
+    --exclude '/.gitignore' --exclude '/.gitattributes' --exclude '/README.md' --exclude '/LICENSE' \
+    "$REPO/" "$DIR_APP/backend/"
 chown -R root:root "$DIR_APP/backend"
 chmod -R u=rwX,go=rX "$DIR_APP/backend"
 
@@ -76,9 +78,9 @@ if [ -f "$DIR_APP/backend/datos/clientes_preparados.json" ]; then
     chmod 700 "$DIR_APP/backend/datos"
     chmod 600 "$DIR_APP/backend/datos/clientes_preparados.json"
 fi
-if [ -f "$REPO/Backend/datos/clientes_preparados.json" ]; then
-    chmod 700 "$REPO/Backend/datos"
-    chmod 600 "$REPO/Backend/datos/clientes_preparados.json"
+if [ -f "$REPO/datos/clientes_preparados.json" ]; then
+    chmod 700 "$REPO/datos"
+    chmod 600 "$REPO/datos/clientes_preparados.json"
 fi
 
 install -m 755 -t "$DIR_APP/bin" "$REPO"/deploy/bin/*.sh

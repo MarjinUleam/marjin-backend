@@ -7,7 +7,7 @@ import tempfile
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 BASH = Path(r'C:\Program Files\Git\bin\bash.exe') if os.name == 'nt' else Path(shutil.which('bash') or '/bin/bash')
 
 
@@ -22,7 +22,7 @@ def posix(path):
 def escenario():
     if not BASH.is_file() or not shutil.which('git'):
         pytest.skip('Requiere Bash y Git para las pruebas de despliegue')
-    with tempfile.TemporaryDirectory(prefix='marjin-update-', dir=ROOT / 'Backend/tests') as folder:
+    with tempfile.TemporaryDirectory(prefix='marjin-update-', dir=ROOT / 'tests') as folder:
         base = Path(folder)
         fuente, remoto, checkout = base/'fuente', base/'remoto.git', base/'checkout'
         bin_dir, estado = base/'bin', base/'estado'
@@ -33,12 +33,12 @@ def escenario():
         git('init', '-b', 'main')
         git('config', 'user.name', 'Prueba')
         git('config', 'user.email', 'prueba@example.com')
-        (fuente/'deploy').mkdir(); (fuente/'Backend').mkdir(); (fuente/'Frontend').mkdir()
+        (fuente/'deploy').mkdir(); (fuente/'app').mkdir(); (fuente/'docs').mkdir()
         shutil.copyfile(ROOT/'deploy/actualizar.sh', fuente/'deploy/actualizar.sh')
         (fuente/'deploy/instalar.sh').write_text('#!/bin/bash\necho instalar >> "$TEST_LOG"\nexit "${INSTALL_RESULT:-0}"\n', encoding='utf-8', newline='\n')
         (fuente/'.gitattributes').write_text('*.sh text eol=lf\n', encoding='utf-8', newline='\n')
-        (fuente/'Backend/version.txt').write_text('uno\n')
-        (fuente/'Frontend/version.txt').write_text('uno\n')
+        (fuente/'app/version.txt').write_text('uno\n')
+        (fuente/'docs/version.txt').write_text('uno\n')
         git('add', '.'); git('commit', '-m', 'Inicial')
         inicial = git('rev-parse', 'HEAD')
         git('clone', '--bare', str(fuente), str(remoto))
@@ -67,7 +67,7 @@ if [ "${BACKUP_MODE:-ok}" = remote-fail ]; then exit 1; fi''',
         env={**os.environ, 'TEST_BIN':posix(bin_dir), 'TEST_SCRIPT':posix(checkout/'deploy/actualizar.sh'),
             'REAL_GIT':posix(real_git), 'UPDATE_USER':'prueba', 'UPDATE_BRANCH':'main',
             'MARJIN_UPDATE_STATE_DIR':posix(estado), 'TEST_LOG':posix(log)}
-        def publicar(ruta='Backend/version.txt'):
+        def publicar(ruta='app/version.txt'):
             (fuente/ruta).write_text('dos\n')
             git('add', '.'); git('commit', '-m', 'Cambio')
             git('push', 'origin', 'main')
@@ -89,7 +89,7 @@ def test_servidor_al_dia_no_respalda_ni_reinicia(escenario):
     assert eventos(e)==[]
 
 
-@pytest.mark.parametrize('ruta', ['Backend/version.txt', 'README.md'])
+@pytest.mark.parametrize('ruta', ['app/version.txt', 'README.md'])
 def test_actualizacion_respalda_antes_de_instalar_y_registra_commit(escenario, ruta):
     e=escenario; objetivo=e['publicar'](ruta); r=e['ejecutar']()
     assert r.returncode==0, r.stderr
@@ -111,7 +111,7 @@ def test_sin_respaldo_nuevo_no_cambia_checkout_ni_version(escenario, modo):
 
 
 def test_cambios_del_escritorio_no_instalan_servidor(escenario):
-    e=escenario; objetivo=e['publicar']('Frontend/version.txt'); r=e['ejecutar']()
+    e=escenario; objetivo=e['publicar']('docs/version.txt'); r=e['ejecutar']()
     assert r.returncode==0, r.stderr
     assert eventos(e)==[]
     assert (e['estado']/'commit_backend').read_text().strip()==objetivo
@@ -131,7 +131,7 @@ def test_checkout_modificado_o_repositorio_distinto_se_rechazan(escenario):
     e=escenario; e['publicar']()
     r=e['ejecutar'](TEST_ORIGIN='https://github.com/otra/empresa.git')
     assert r.returncode!=0 and eventos(e)==[]
-    (e['checkout']/'Backend/version.txt').write_text('cambio local')
+    (e['checkout']/'app/version.txt').write_text('cambio local')
     r=e['ejecutar']()
     assert r.returncode!=0 and eventos(e)==[]
 
@@ -154,7 +154,7 @@ def test_no_actualiza_otra_rama_ni_historia_divergente(escenario, divergente):
     if divergente:
         e['git']('config','user.name','Prueba',cwd=e['checkout'])
         e['git']('config','user.email','prueba@example.com',cwd=e['checkout'])
-        (e['checkout']/'Backend/version.txt').write_text('cambio distinto')
+        (e['checkout']/'app/version.txt').write_text('cambio distinto')
         e['git']('add','.',cwd=e['checkout'])
         e['git']('commit','-m','Cambio local',cwd=e['checkout'])
     else:

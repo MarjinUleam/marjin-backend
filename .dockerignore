@@ -1,0 +1,16 @@
+.git
+.github
+docker
+deploy
+docs
+tests
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.env
+.env.*
+uploads
+datos/clientes_preparados.json
+README.md
+LICENSE

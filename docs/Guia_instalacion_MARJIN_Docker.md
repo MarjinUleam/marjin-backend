@@ -4,7 +4,7 @@ Versión del sistema: 1.0.35 · Guía del 23 de diciembre de 2026
 
 El **servidor** (API + PostgreSQL + tareas diarias + respaldos) corre en contenedores Docker dentro de una VM Linux. La **aplicación de escritorio** se instala como programa normal de Windows en otras VM. Todo se instala con **archivos locales**, sin GitHub.
 
-> **Kit Docker:** el repositorio ya no trae archivos Docker (se retiraron en septiembre de 2026). Esta guía usa el kit nuevo de la carpeta [docker/](docker/): `Dockerfile`, `docker-compose.yml`, `iniciar.sh`, `respaldar.sh`, `tareas-diarias.sh` y `.env.ejemplo`. Se copia dentro del proyecto antes de empaquetar (sección 3.1). No se ha probado en máquinas virtuales: haz la prueba final de la sección 7 antes de usarlo con datos reales.
+> **Kit Docker:** esta guía usa el kit de la carpeta [docker/](../docker/): `Dockerfile`, `docker-compose.yml`, `iniciar.sh`, `respaldar.sh`, `tareas-diarias.sh` y `.env.ejemplo`. Está en el repositorio `marjin-backend`. No se ha probado en máquinas virtuales: haz la prueba final de la sección 7 antes de usarlo con datos reales.
 
 ## 1. Qué se instala y dónde
 
@@ -38,35 +38,31 @@ Recursos mínimos: VM-SERVIDOR 2 núcleos, 2 GB de RAM y 25 GB de disco; VM-CLIE
 | IP de VM-SERVIDOR | 192.168.1.10 | |
 | URL para el escritorio | http://192.168.1.10:8000 | |
 
-## 3. Preparar los archivos en la PC de desarrollo
+## 3. Obtener el código
 
-### 3.1 Paquete del servidor
+El código está en dos repositorios públicos de la organización MarjinUleam:
 
-1. Copia la carpeta `outputs\guia-instalacion-maquinas-virtuales\docker` dentro del proyecto, de modo que quede `Marjin\docker\`.
-2. En PowerShell:
+| Repositorio | Contiene | Va en |
+| --- | --- | --- |
+| `marjin-backend` | API, `docker/`, `deploy/`, `docs/` | VM-SERVIDOR |
+| `marjin-desktop` | Aplicación de escritorio (Electron) | PC-COMPILACIÓN |
 
-```powershell
-cd "C:\Users\LANF-\OneDrive\Desktop"
-tar -czf marjin-servidor.tar.gz `
-  --exclude=Marjin/.git --exclude=Marjin/.env --exclude=Marjin/outputs `
-  --exclude=Marjin/.claude --exclude=Marjin/Frontend --exclude=Marjin/deploy `
-  --exclude=Marjin/docker/.env `
-  --exclude=Marjin/Backend/venv --exclude=Marjin/Backend/uploads `
-  --exclude=Marjin/Backend/tests --exclude=__pycache__ `
-  Marjin
-```
+### 3.1 Servidor
 
-Con Docker no se usa la carpeta `deploy/` (es la instalación nativa). El paquete contiene `Backend/` y `docker/`. Incluye `Backend/datos/clientes_preparados.json`, con datos reales de clientes: es confidencial.
+Se clona directamente en VM-SERVIDOR (sección 4.2). Es necesario clonar con `git clone` (no copiar archivos) para que funcione la actualización automática.
 
 ### 3.2 Instalador de escritorio
 
+En la PC de compilación, con Git y Node.js 24:
+
 ```powershell
-cd "C:\Users\LANF-\OneDrive\Desktop\Marjin\Frontend"
+git clone https://github.com/MarjinUleam/marjin-desktop.git
+cd marjin-desktop
 npm.cmd ci
 npm.cmd run build -- --win --x64
 ```
 
-El resultado está en `Frontend\dist\` (por ejemplo `Marjin Setup 1.0.35.exe`). No publica nada en GitHub.
+El resultado está en `dist\` (por ejemplo `Marjin Setup 1.0.35.exe`). No publica nada en GitHub.
 
 ## 4. Instalar VM-SERVIDOR
 
@@ -85,20 +81,13 @@ docker compose version
 
 En Debian 12 instala Docker con el repositorio oficial de Docker (`docker-ce` y `docker-compose-plugin`).
 
-### 4.2 Copiar y levantar
-
-Desde la PC de desarrollo:
-
-```powershell
-scp "C:\Users\LANF-\OneDrive\Desktop\marjin-servidor.tar.gz" usuario@192.168.1.10:~/
-```
+### 4.2 Clonar y levantar
 
 En VM-SERVIDOR:
 
 ```bash
-cd ~
-tar -xzf marjin-servidor.tar.gz
-cd Marjin/docker
+git clone https://github.com/MarjinUleam/marjin-backend.git ~/Marjin
+cd ~/Marjin/docker
 bash iniciar.sh
 ```
 
@@ -107,10 +96,10 @@ bash iniciar.sh
 - crea `.env` con una contraseña de base y una `SECRET_KEY` aleatorias (solo la primera vez);
 - construye la imagen del backend y levanta los cuatro contenedores (`docker compose up -d --build`);
 - espera a que la API responda; la API aplica las migraciones antes de arrancar;
-- en la primera instalación crea las cuentas de **Gerente** y **Administrador** y **usa la contraseña de prueba `12345678`** (o la que definas en `MARJIN_PASSWORD_INICIAL`).
+- en la primera instalación crea las cuentas de **Gerente** y **Administrador** con la contraseña de prueba `12345678` (o la que definas en `MARJIN_PASSWORD_INICIAL`);
 - imprime la URL para el escritorio.
 
-| Rol | Correo inicial (definido en `Backend/seed.py`) |
+| Rol | Correo inicial (definido en `seed.py`) |
 | --- | --- |
 | Gerente | gerente@example.com |
 | Administrador | administrador@example.com |
@@ -185,28 +174,20 @@ Los respaldos **no están cifrados**; contienen datos de clientes. Protege el di
 - [ ] Reinicia VM-SERVIDOR: `docker compose ps` muestra todo en marcha sin intervención.
 - [ ] `docker compose down` y `docker compose up -d`: los datos y documentos siguen ahí (viven en volúmenes con nombre).
 
-## 8. Actualizar sin GitHub
+## 8. Actualizar manualmente
 
-1. En la PC de desarrollo, genera de nuevo el paquete (3.1) y el `.exe` (3.2).
-2. En VM-SERVIDOR, descomprime en una carpeta nueva y **conserva el `.env` y la carpeta `respaldos`**:
+Si no usas la actualización automática (sección 8b):
 
 ```bash
-cd ~
-tar -xzf marjin-servidor.tar.gz -C /tmp
-cp Marjin/docker/.env /tmp/Marjin/docker/.env
-cp -r Marjin/docker/respaldos /tmp/Marjin/docker/respaldos
-mv Marjin Marjin.anterior && mv /tmp/Marjin ~/Marjin
-cd Marjin/docker
-bash iniciar.sh
+cd ~/Marjin && git pull --ff-only
+cd docker && bash iniciar.sh
 ```
 
-`iniciar.sh` hace un respaldo previo, reconstruye la imagen, y la API aplica las migraciones al arrancar. No vuelve a crear usuarios ni cambia contraseñas. Mientras no cambies el nombre del proyecto (`marjin`), la base y los documentos se conservan en sus volúmenes.
-
-3. Instala el nuevo `.exe` en cada VM-CLIENTE. **Primero el servidor, después los escritorios.**
+`iniciar.sh` hace un respaldo previo, reconstruye la imagen y la API aplica las migraciones al arrancar. No vuelve a crear usuarios ni cambia contraseñas; la base y los documentos se conservan en sus volúmenes. Para el escritorio, vuelve a compilar el `.exe` (sección 3.2) e instálalo en cada VM-CLIENTE. **Primero el servidor, después los escritorios.**
 
 ## 8b. Actualización automática desde GitHub (main)
 
-El servidor consulta `main` de `MarjinUleam/marjin-backend` **cada minuto** (solo conexiones de salida; no hay que abrir puertos). Si hay un commit nuevo que toque `Backend/` o `docker/`:
+El servidor consulta `main` de `MarjinUleam/marjin-backend` **cada minuto** (solo conexiones de salida; no hay que abrir puertos). Si hay un commit nuevo que toque el código del servidor o `docker/`:
 
 1. hace un respaldo previo (si falla, no actualiza);
 2. avanza el checkout con `git merge --ff-only`;

@@ -34,7 +34,7 @@ log "Hay cambios: ${LOCAL:0:7} -> ${REMOTO:0:7}"
 git_ merge-base --is-ancestor "$LOCAL" "$REMOTO" || { log "ERROR: la historia local diverge de GitHub; requiere revisión manual"; exit 1; }
 
 # ¿Cambió algo que afecte al servidor?
-if git_ diff --quiet "$LOCAL" "$REMOTO" -- Backend docker; then
+if git_ diff --quiet "$LOCAL" "$REMOTO" -- . ':(exclude)docs' ':(exclude)LICENSE' ':(exclude)README.md'; then
     git_ merge -q --ff-only "$REMOTO" && log "Solo cambió contenido ajeno al servidor; no se reinicia nada."
     exit 0
 fi

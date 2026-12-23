@@ -6,6 +6,6 @@ venv/
 __pycache__/
 *.pyc
 .pytest_cache/
-Backend/uploads/
-Backend/datos/clientes_preparados.json
+uploads/
+datos/clientes_preparados.json
 .estado/

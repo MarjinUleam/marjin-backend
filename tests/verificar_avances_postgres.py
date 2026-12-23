@@ -1,6 +1,6 @@
 r"""Verificación opcional en PostgreSQL temporal, sin usar la base configurada.
 
-Desde Backend: venv\Scripts\python.exe tests/verificar_avances_postgres.py
+Desde la raíz del repositorio: venv\Scripts\python.exe tests/verificar_avances_postgres.py
 Requiere binarios locales de PostgreSQL (PG_BIN o instalación 18 en Windows).
 """
 import os

@@ -54,7 +54,7 @@ main() {
         fi
         if [ "$automatico" -eq 1 ] && [[ "$aplicado" =~ ^[0-9a-f]{40}$ ]] && git_repo cat-file -e "$aplicado^{commit}" 2>/dev/null \
             && git_repo merge-base --is-ancestor "$aplicado" "$objetivo" \
-            && git_repo diff --quiet "$aplicado" "$objetivo" -- Backend deploy README.md; then
+            && git_repo diff --quiet "$aplicado" "$objetivo" -- . ':(exclude)docs' ':(exclude)docker' ':(exclude)LICENSE'; then
             git_repo merge --ff-only "$objetivo"
             printf '%s\n' "$objetivo" > "$estado/commit_backend"
             echo "Solo hay cambios fuera del servidor; no se reinicia Marjin."
