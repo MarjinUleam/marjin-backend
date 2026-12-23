@@ -1,0 +1,12 @@
+[Unit]
+Description=Marjin - actualizar servidor desde GitHub
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/bin/bash /opt/marjin/bin/actualizar-automatico.sh
+TimeoutStartSec=30min
+Environment=DEBIAN_FRONTEND=noninteractive
+Environment=GIT_TERMINAL_PROMPT=0

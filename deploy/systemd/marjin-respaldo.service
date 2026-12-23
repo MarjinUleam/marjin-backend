@@ -1,0 +1,24 @@
+[Unit]
+Description=Marjin - respaldo de la base de datos y los archivos (con copia a otras máquinas)
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=marjin
+Group=marjin
+EnvironmentFile=/etc/marjin/marjin.env
+EnvironmentFile=/etc/marjin/respaldos.env
+ExecStart=/opt/marjin/bin/respaldar.sh
+# Un respaldo grande por una red lenta puede tardar.
+TimeoutStartSec=6h
+# El respaldo no debe estorbar a quien usa el sistema.
+Nice=10
+IOSchedulingClass=idle
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+# "full" (y no "strict") para que también funcione si BACKUP_LOCAL_DIR apunta a un
+# disco externo montado en otro lugar (por ejemplo /mnt/disco_respaldos).
+ProtectSystem=full

@@ -1,0 +1,11 @@
+[Unit]
+Description=Marjin - comprobar actualizaciones del servidor cada 15 minutos
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=15min
+RandomizedDelaySec=90s
+Unit=marjin-actualizacion.service
+
+[Install]
+WantedBy=timers.target

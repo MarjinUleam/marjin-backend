@@ -1,0 +1,10 @@
+[Unit]
+Description=Marjin - vigilante, todas las mañanas
+
+[Timer]
+# Después del respaldo de la noche y de las tareas diarias.
+OnCalendar=*-*-* 09:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

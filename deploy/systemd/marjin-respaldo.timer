@@ -1,0 +1,16 @@
+[Unit]
+Description=Marjin - respaldo automático, todas las noches
+
+[Timer]
+# Hora del servidor (ver `timedatectl`). Para cambiarla, o para respaldar más seguido:
+#   sudo systemctl edit marjin-respaldo.timer
+# y escribir, por ejemplo, para cada 6 horas:
+#   [Timer]
+#   OnCalendar=
+#   OnCalendar=*-*-* 00,06,12,18:00:00
+OnCalendar=*-*-* 02:00:00
+# Si el servidor estaba apagado a esa hora, respalda apenas encienda.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

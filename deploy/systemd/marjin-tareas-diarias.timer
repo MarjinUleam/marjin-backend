@@ -1,0 +1,16 @@
+[Unit]
+Description=Marjin - tareas diarias, todas las mañanas
+
+[Timer]
+# Hora del servidor (ver `timedatectl`). Para cambiarla:
+#   sudo systemctl edit marjin-tareas-diarias.timer
+# y escribir, por ejemplo:
+#   [Timer]
+#   OnCalendar=
+#   OnCalendar=*-*-* 06:30:00
+OnCalendar=*-*-* 07:00:00
+# Si el servidor estaba apagado a esa hora, se ejecuta apenas encienda.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

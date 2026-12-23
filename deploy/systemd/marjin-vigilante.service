@@ -1,0 +1,16 @@
+[Unit]
+Description=Marjin - vigilante (revisa respaldos, servidor y disco; registra los problemas si algo falla)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=marjin
+Group=marjin
+EnvironmentFile=/etc/marjin/marjin.env
+EnvironmentFile=/etc/marjin/respaldos.env
+ExecStart=/opt/marjin/bin/vigilante.sh
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full

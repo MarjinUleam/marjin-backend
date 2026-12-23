@@ -1,0 +1,44 @@
+[Unit]
+Description=Marjin - servidor (API)
+Documentation=file:///opt/marjin/README.md
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=marjin
+Group=marjin
+# La carpeta "uploads" (documentos, comprobantes, avatares) es relativa al
+# directorio de trabajo: por eso el servidor corre desde /var/lib/marjin y el
+# código se ubica con --app-dir.
+WorkingDirectory=/var/lib/marjin
+
+# Valores por defecto; /etc/marjin/marjin.env los puede cambiar (el archivo pesa más).
+Environment=MARJIN_HOST=0.0.0.0
+Environment=MARJIN_PORT=8000
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=/etc/marjin/marjin.env
+
+# Antes de arrancar se actualiza el esquema de la base de datos: así una versión
+# nueva siempre arranca con la base al día, sin un paso manual aparte.
+ExecStartPre=/bin/sh -c 'cd /opt/marjin/backend && exec /opt/marjin/venv/bin/alembic upgrade head'
+ExecStart=/opt/marjin/venv/bin/uvicorn app.main:app --app-dir /opt/marjin/backend --host ${MARJIN_HOST} --port ${MARJIN_PORT}
+
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=180
+
+# El servidor corre con un usuario sin privilegios y con lo mínimo necesario.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/marjin
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

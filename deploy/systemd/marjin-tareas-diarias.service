@@ -1,0 +1,24 @@
+[Unit]
+Description=Marjin - tareas diarias (avisos de tareas por vencer y calendario SRI)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=marjin
+Group=marjin
+# Desde /var/lib/marjin por la misma razón que el servidor (carpeta uploads).
+WorkingDirectory=/var/lib/marjin
+Environment=PYTHONPATH=/opt/marjin/backend
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/marjin/marjin.env
+
+# El guion "-" hace que si el primero falla, el segundo igual se ejecute.
+# Ambos son idempotentes: si un día corren dos veces, no duplican avisos.
+ExecStart=-/opt/marjin/venv/bin/python -m app.jobs.vencimientos_job
+ExecStart=/opt/marjin/venv/bin/python -m app.jobs.vencimientos_sri_job
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/marjin

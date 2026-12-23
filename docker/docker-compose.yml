@@ -1,0 +1,92 @@
+# MARJIN en Docker: base de datos + API + tareas diarias + respaldos.
+# Uso:  bash iniciar.sh      (o:  docker compose up -d --build)
+name: marjin
+
+x-registro: &registro
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-backend-env: &backend_env
+  DATABASE_URL: postgresql://marjin:${POSTGRES_PASSWORD}@db:5432/marjin
+  SECRET_KEY: ${SECRET_KEY}
+  ALGORITHM: HS256
+  ACCESS_TOKEN_EXPIRE_MINUTES: 480
+  ENVIRONMENT: production
+  TZ: ${TZ:-America/Guayaquil}
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: marjin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: marjin
+      TZ: ${TZ:-America/Guayaquil}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marjin -d marjin"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *registro
+    # Sin "ports": la base solo es visible para los demás contenedores.
+
+  backend:
+    image: marjin-backend:local
+    build:
+      context: ../Backend
+      dockerfile: ../docker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *backend_env
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - backend_uploads:/app/uploads
+    logging: *registro
+
+  # Avisos de tareas por vencer y calendario SRI, todos los días a las 07:00.
+  tareas:
+    image: marjin-backend:local
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      <<: *backend_env
+    volumes:
+      - ./tareas-diarias.sh:/tareas-diarias.sh:ro
+    command: ["sh", "/tareas-diarias.sh"]
+    logging: *registro
+
+  # Respaldo diario a las 02:00: base de datos + archivos subidos.
+  respaldo:
+    image: postgres:16
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: marjin
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: marjin
+      TZ: ${TZ:-America/Guayaquil}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - backend_uploads:/datos/uploads:ro
+      - ./respaldos:/backups
+      - ./respaldar.sh:/respaldar.sh:ro
+    command: ["bash", "/respaldar.sh"]
+    logging: *registro
+
+volumes:
+  postgres_data:
+  backend_uploads:

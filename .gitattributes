@@ -1,0 +1,5 @@
+# Los scripts y las unidades de systemd se ejecutan en Linux: deben tener finales de
+# línea LF aunque se editen o se clonen en Windows (con CRLF fallan con
+# "bad interpreter").
+*.sh text eol=lf
+deploy/** text eol=lf

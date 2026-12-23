@@ -1,0 +1,10 @@
+.env
+.env.local
+docker/.env
+docker/respaldos/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+Backend/uploads/
+Backend/datos/clientes_preparados.json
