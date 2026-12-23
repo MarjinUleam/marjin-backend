@@ -3,3 +3,4 @@
 # "bad interpreter").
 *.sh text eol=lf
 deploy/** text eol=lf
+*.ps1 text eol=crlf

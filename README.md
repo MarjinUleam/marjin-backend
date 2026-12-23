@@ -17,9 +17,10 @@ docs/       Guía de instalación en máquinas virtuales
 
 ## Instalación en un servidor
 
-Elige una de las dos vías:
+Elige una vía:
 
 - **Docker:** `cd docker && bash iniciar.sh`. Ver [docs/Guia_instalacion_MARJIN_Docker.md](docs/Guia_instalacion_MARJIN_Docker.md).
+- **Docker en Windows:** ver [docs/Guia_servidor_Windows.md](docs/Guia_servidor_Windows.md).
 - **Nativa:** `sudo bash deploy/instalar.sh` en Ubuntu 24.04 o Debian 12.
 
 Ambas generan las claves al azar, aplican las migraciones y crean las cuentas iniciales de Gerente y Administrador (contraseña de prueba `12345678`, que se obliga a cambiar en el primer acceso).
