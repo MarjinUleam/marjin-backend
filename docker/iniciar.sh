@@ -43,7 +43,7 @@ if [ "$PRIMERA" -eq 1 ]; then
     docker compose exec -T backend python seed.py
 fi
 
-IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+IP="$(ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}')"; [ -n "$IP" ] || IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 echo
 echo "Dirección para la app de escritorio: http://${IP:-IP-DEL-SERVIDOR}:$(grep -E '^BACKEND_PORT=' .env | cut -d= -f2)"
 docker compose ps

@@ -56,7 +56,8 @@ if ($primera) {
     docker compose exec -T backend python seed.py
 }
 
-$ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1).IPAddress
+$ip = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1).IPv4Address.IPAddress
+if (-not $ip) { $ip = 'IP-DE-ESTE-EQUIPO' }
 Write-Host ''
 Write-Host "Dirección para la app de escritorio: http://${ip}:$puerto" -ForegroundColor Green
 docker compose ps

@@ -64,6 +64,9 @@ services:
     volumes:
       - ./tareas-diarias.sh:/tareas-diarias.sh:ro
     command: ["sh", "/tareas-diarias.sh"]
+    # Este contenedor no sirve HTTP: se anula el healthcheck heredado de la imagen.
+    healthcheck:
+      disable: true
     logging: *registro
 
   # Respaldo diario a las 02:00: base de datos + archivos subidos.
