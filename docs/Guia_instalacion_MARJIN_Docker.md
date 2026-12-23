@@ -204,6 +204,26 @@ bash iniciar.sh
 
 3. Instala el nuevo `.exe` en cada VM-CLIENTE. **Primero el servidor, después los escritorios.**
 
+## 8b. Actualización automática desde GitHub (main)
+
+El servidor consulta `main` de `MarjinUleam/marjin-backend` **cada minuto** (solo conexiones de salida; no hay que abrir puertos). Si hay un commit nuevo que toque `Backend/` o `docker/`:
+
+1. hace un respaldo previo (si falla, no actualiza);
+2. avanza el checkout con `git merge --ff-only`;
+3. reconstruye los contenedores (la API migra la base al arrancar);
+4. si la API no responde, vuelve al commit anterior y no reintenta ese commit.
+
+Instalación (el servidor debe haberse **clonado con `git clone`**):
+
+```bash
+git clone https://github.com/MarjinUleam/marjin-backend.git ~/Marjin
+cd ~/Marjin/docker && bash iniciar.sh
+sudo bash instalar-actualizacion-auto.sh
+tail -f /var/log/marjin-actualizacion.log
+```
+
+Límites: el checkout debe estar limpio y en `main`; las migraciones ya aplicadas no se deshacen si hay que volver atrás; los cambios de `marjin-desktop` no afectan al servidor. Usa Pull Requests y protege `main`: cualquier cosa que llegue a `main` se despliega en un minuto.
+
 ## 9. Restaurar un respaldo
 
 Esto **reemplaza** los datos actuales. Desde `~/Marjin/docker`:

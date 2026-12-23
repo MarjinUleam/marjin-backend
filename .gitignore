@@ -8,3 +8,4 @@ __pycache__/
 .pytest_cache/
 Backend/uploads/
 Backend/datos/clientes_preparados.json
+.estado/
