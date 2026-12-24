@@ -10,6 +10,7 @@ from app.models.comentario_tarea import ComentarioTarea
 from app.models.pago import Pago, ComprobantePago
 from app.models.cuenta_dinero import CuentaDinero
 from app.models.movimiento_dinero import MovimientoDinero
+from app.models.cuadre_caja import CuadreCaja
 from app.models.documento_adjunto import DocumentoAdjunto
 from app.models.recurso_compartido import RecursoCompartido, PermisoRecurso
 from app.models.formulario import Formulario, FormularioDetalle
@@ -37,6 +38,7 @@ __all__ = [
     "ComprobantePago",
     "CuentaDinero",
     "MovimientoDinero",
+    "CuadreCaja",
     "DocumentoAdjunto",
     "RecursoCompartido",
     "PermisoRecurso",

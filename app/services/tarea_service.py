@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.core.fechas import hoy_ecuador, validar_fecha_tarea
 from app.models.auditoria import Auditoria
 from app.models.calendario_vencimiento import CalendarioVencimientoSRI
 from app.models.cliente import Cliente
@@ -279,6 +280,10 @@ def crear_tarea(db: Session, datos: TareaCrear, usuario_actual: Usuario) -> Tare
         if datos.tipo != "declaracion" or cliente is None or vencimiento.cliente_id != cliente.id:
             raise HTTPException(400, "El vencimiento debe corresponder a una declaración del mismo cliente")
 
+    # La fecha oficial del SRI se respeta aunque ya haya pasado (declaración atrasada).
+    if vencimiento is None or datos.fecha_vencimiento != vencimiento.fecha_vencimiento:
+        validar_fecha_tarea(datos.fecha_vencimiento)
+
     if rol == "trabajador" and datos.usuario_asignado_id not in (None, usuario_actual.id):
         raise HTTPException(403, "Solo puedes crear tareas para ti misma")
     if datos.tipo == "declaracion" and datos.usuario_asignado_id is None:
@@ -357,7 +362,7 @@ def crear_tarea(db: Session, datos: TareaCrear, usuario_actual: Usuario) -> Tare
                     tipo="ingreso",
                     concepto="cobro",
                     monto=monto,
-                    fecha=_ahora().date(),
+                    fecha=hoy_ecuador(),
                     responsable_id=usuario_actual.id,
                     registrado_por_id=usuario_actual.id,
                     cliente_id=tarea.cliente_id,
@@ -385,7 +390,7 @@ def crear_tarea(db: Session, datos: TareaCrear, usuario_actual: Usuario) -> Tare
             comunes = dict(
                 concepto=datos.tipo,  # "retiro" | "deposito", igual que ya nombra dinero_service
                 monto=datos.monto_operacion,
-                fecha=_ahora().date(),
+                fecha=hoy_ecuador(),
                 responsable_id=usuario_actual.id,
                 registrado_por_id=usuario_actual.id,
                 cliente_id=tarea.cliente_id,
@@ -437,6 +442,8 @@ def editar_tarea(db: Session, tarea_id: int, datos: TareaEditar, usuario_actual:
     modificados = []
     for campo, valor in datos.model_dump(exclude_unset=True).items():
         if getattr(tarea, campo) != valor:
+            if campo == "fecha_vencimiento":
+                validar_fecha_tarea(valor)
             setattr(tarea, campo, valor)
             modificados.append(ETIQUETA_CAMPO.get(campo, campo))
 

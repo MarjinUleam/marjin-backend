@@ -7,6 +7,8 @@ from app.core.database import get_db
 from app.core.deps import get_current_user, requerir_gerente
 from app.models.usuario import Usuario
 from app.schemas.dinero import (
+    CuadreDia,
+    CuadreGuardar,
     CuentaCrear,
     CuentaEditar,
     CuentaRespuesta,
@@ -15,7 +17,7 @@ from app.schemas.dinero import (
     MovimientoRespuesta,
     TransferenciaCrear,
 )
-from app.services import dinero_service
+from app.services import cuadre_service, dinero_service
 
 # El dinero lo manejan el Gerente y las trabajadoras (el servicio rechaza al
 # Administrador). Administrar las cuentas y anular movimientos es del Gerente.
@@ -39,6 +41,22 @@ def editar_cuenta(
     cuenta_id: int, datos: CuentaEditar, db: Session = Depends(get_db), usuario: Usuario = Depends(requerir_gerente)
 ):
     return dinero_service.editar_cuenta(db, cuenta_id, datos, usuario)
+
+
+@router.get("/cuadre", response_model=CuadreDia)
+def obtener_cuadre(fecha: date, db: Session = Depends(get_db), usuario: Usuario = Depends(requerir_gerente)):
+    return cuadre_service.obtener_dia(db, fecha)
+
+
+@router.put("/cuadre/{fecha}/{cuenta_id}", response_model=CuadreDia)
+def guardar_cuadre(
+    fecha: date,
+    cuenta_id: int,
+    datos: CuadreGuardar,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(requerir_gerente),
+):
+    return cuadre_service.guardar(db, fecha, cuenta_id, datos, usuario)
 
 
 @router.get("/movimientos", response_model=list[MovimientoRespuesta])

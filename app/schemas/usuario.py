@@ -40,6 +40,7 @@ class UsuarioEditar(BaseModel):
     cedula: str | None = None
     email: EmailStr | None = None
     numero_telefonico: str | None = None
+    fecha_nacimiento: date | None = None
     rol_id: int | None = None
     genero: Genero | None = None
     password: str | None = Field(default=None, min_length=6)

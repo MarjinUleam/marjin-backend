@@ -239,7 +239,10 @@ def cargar_demo(db, hoy, clave, carpeta):
         actor = clientes[ci].responsable
         t = accion(hoy-timedelta(days=6), tarea_service.crear_tarea, db,
             TareaCrear(titulo=titulo, cliente_id=clientes[ci].id, usuario_asignado_id=actor.id,
-                fecha_vencimiento=hoy+timedelta(days=dias), clasificacion='tributario', descripcion='Escenario ficticio para probar seguimiento y relevo.'), gerente)
+                clasificacion='tributario', descripcion='Escenario ficticio para probar seguimiento y relevo.'), gerente)
+        # Se asigna aparte: el alta no admite fechas pasadas y aquí se simulan atrasos.
+        t.fecha_vencimiento = hoy+timedelta(days=dias)
+        db.commit()
         if estado in ('en_proceso', 'completada'):
             accion(hoy-timedelta(days=4), tarea_service.cambiar_estado, db, t.id, 'en_proceso', actor)
         if estado == 'completada':

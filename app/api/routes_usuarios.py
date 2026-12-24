@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.database import get_db
 from app.core.deps import requerir_administrador, requerir_gerente_o_administrador
+from app.core.fechas import validar_fecha_nacimiento
 from app.core.identificacion import es_cedula_valida
 from app.core.security import hash_password
 from app.models.auditoria import Auditoria
@@ -88,6 +89,7 @@ def crear_usuario(datos: UsuarioCrear, db: Session = Depends(get_db), usuario_ac
     if existe:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Ese correo ya está registrado")
     _validar_cedula(datos.cedula)
+    validar_fecha_nacimiento(datos.fecha_nacimiento)
 
     password_temporal = secrets.token_urlsafe(9)
 
@@ -129,6 +131,8 @@ def editar_usuario(usuario_id: int, datos: UsuarioEditar, db: Session = Depends(
     # Solo si cambia: una cuenta antigua con cédula inválida debe poder editarse.
     if "cedula" in datos_dict and datos_dict["cedula"] != usuario.cedula:
         _validar_cedula(datos_dict["cedula"])
+    if "fecha_nacimiento" in datos_dict and datos_dict["fecha_nacimiento"] != usuario.fecha_nacimiento:
+        validar_fecha_nacimiento(datos_dict["fecha_nacimiento"])
 
     if "password" in datos_dict:
         password_plano = datos_dict.pop("password")

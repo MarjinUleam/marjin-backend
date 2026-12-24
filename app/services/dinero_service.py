@@ -7,6 +7,7 @@ from sqlalchemy import case, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.fechas import hoy_ecuador
 from app.models.auditoria import Auditoria
 from app.models.cliente import Cliente
 from app.models.cuenta_dinero import CuentaDinero
@@ -226,7 +227,7 @@ def registrar_movimiento(db: Session, datos: MovimientoCrear, usuario_actual: Us
         tipo=datos.tipo,
         concepto=datos.concepto,
         monto=datos.monto,
-        fecha=datos.fecha or date.today(),
+        fecha=datos.fecha or hoy_ecuador(),
         responsable_id=responsable.id,
         registrado_por_id=usuario_actual.id,
         cliente_id=cliente_id,
@@ -274,7 +275,7 @@ def registrar_transferencia(db: Session, datos: TransferenciaCrear, usuario_actu
     comunes = dict(
         concepto=concepto,
         monto=datos.monto,
-        fecha=datos.fecha or date.today(),
+        fecha=datos.fecha or hoy_ecuador(),
         responsable_id=responsable.id,
         registrado_por_id=usuario_actual.id,
         cliente_id=cliente_id,

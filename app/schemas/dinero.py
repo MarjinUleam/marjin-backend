@@ -123,3 +123,34 @@ class ReciboRespuesta(BaseModel):
     responsable_id: int
     responsable_nombre: str | None = None
     observacion: str | None = None
+
+
+class CuadreGuardar(BaseModel):
+    saldo_contado: Decimal = Field(max_digits=12, decimal_places=2)
+    observacion: str | None = Field(default=None, max_length=500)
+
+
+class CuadreRegistro(BaseModel):
+    saldo_sistema: Decimal  # lo que decía el libro al cuadrar
+    saldo_contado: Decimal
+    diferencia: Decimal  # positivo sobra, negativo falta
+    observacion: str | None = None
+    registrado_por_nombre: str | None = None
+    actualizado_en: datetime
+    desactualizado: bool = False
+
+
+class CuadreCuenta(BaseModel):
+    cuenta_id: int
+    nombre: str
+    tipo: TipoCuenta
+    saldo_anterior: Decimal
+    ingresos: Decimal
+    egresos: Decimal
+    saldo_sistema: Decimal
+    cuadre: CuadreRegistro | None = None
+
+
+class CuadreDia(BaseModel):
+    fecha: date
+    cuentas: list[CuadreCuenta]
