@@ -16,7 +16,7 @@ def test_alta_entrega_clave_temporal_y_conserva_login_con_correo(db, mundo):
     try:
         with TestClient(app) as client:
             response = client.post('/api/v1/usuarios', json={
-                'nombre': 'Persona Nueva', 'cedula': '0911111111',
+                'nombre': 'Persona Nueva', 'cedula': '0911111110',
                 'email': 'persona.nueva@empresa.com', 'numero_telefonico': '0991234567',
                 'rol_id': mundo.ana.rol_id,
             })
@@ -48,7 +48,7 @@ def test_solo_administrador_recibe_claves_de_cuentas_nuevas(db, mundo):
     try:
         with TestClient(app) as client:
             response = client.post('/api/v1/usuarios', json={
-                'nombre': 'Otra Persona', 'cedula': '0922222222', 'email': 'otra@empresa.com',
+                'nombre': 'Otra Persona', 'cedula': '0912222221', 'email': 'otra@empresa.com',
                 'numero_telefonico': '0991234567', 'rol_id': mundo.ana.rol_id,
             })
             assert response.status_code == 403

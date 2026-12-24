@@ -68,7 +68,7 @@ def test_compartir_lote_solo_activos_es_idempotente_y_conserva_datos(db, mundo, 
     assert mundo.cliente_ana.dia_atencion == 7
     assert db.query(Auditoria).filter_by(accion='reasignar').count() == 2
     # La acción se aplica al lote actual; las nuevas altas permiten elegir.
-    nuevo = cliente_service.crear_cliente(db, ClienteCrear(nombre_cliente='Nuevo', ruc_cedula='0992222222'), mundo.gerente)
+    nuevo = cliente_service.crear_cliente(db, ClienteCrear(nombre_cliente='Nuevo', ruc_cedula='0912222221'), mundo.gerente)
     assert nuevo.equipo_responsable is False
 
 
@@ -78,7 +78,7 @@ def test_solo_gerente_puede_compartir_en_alta_reasignacion_y_lote(db, mundo, cli
     actor[0] = getattr(mundo, rol)
     assert http.patch('/api/v1/clientes/compartir-equipo').status_code == 403
     assert http.patch(f'/api/v1/clientes/{mundo.cliente_ana.id}/reasignar', json={'equipo_responsable': True}).status_code == 403
-    r = http.post('/api/v1/clientes', json={'nombre_cliente': 'Prueba', 'ruc_cedula': '0993333333', 'equipo_responsable': True})
+    r = http.post('/api/v1/clientes', json={'nombre_cliente': 'Prueba', 'ruc_cedula': '0913333332', 'equipo_responsable': True})
     assert r.status_code == 403
     assert mundo.cliente_ana.equipo_responsable is False
 
@@ -101,7 +101,7 @@ def test_reasignar_rechaza_destino_ambiguo(db, mundo, cliente_http, cuerpo):
 
 def test_alta_compartida_disponible_para_el_equipo(db, mundo, cliente_http):
     http, actor = cliente_http
-    r = http.post('/api/v1/clientes', json={'nombre_cliente': 'Equipo', 'ruc_cedula': '0994444444',
+    r = http.post('/api/v1/clientes', json={'nombre_cliente': 'Equipo', 'ruc_cedula': '0914444443',
                                          'equipo_responsable': True, 'observacion': 'Revisión compartida'})
     assert r.status_code == 201
     actor[0] = mundo.beto

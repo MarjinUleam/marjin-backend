@@ -3,6 +3,7 @@ from datetime import date
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.identificacion import es_documento_valido
 from app.models.auditoria import Auditoria
 from app.models.cliente import Cliente
 from app.models.gestion_cliente import NotaCliente
@@ -10,6 +11,11 @@ from app.models.usuario import Usuario
 from app.repositories import cliente_repository
 from app.schemas.cliente import ClienteCrear, ClienteEditar
 from app.services import calendario_service, sri_service
+
+
+def _validar_documento(ruc_cedula: str | None) -> None:
+    if not es_documento_valido(ruc_cedula):
+        raise HTTPException(400, "El RUC o la cédula ingresados no son válidos")
 
 
 def _validar_dia_atencion(ruc_cedula: str, dia: int | None) -> None:
@@ -79,6 +85,7 @@ def crear_cliente(db: Session, datos: ClienteCrear, usuario_actual: Usuario) -> 
         raise HTTPException(403, "Solo la gerente puede compartir clientes con todo el equipo")
     if datos.equipo_responsable and datos.usuario_responsable_id is not None:
         raise HTTPException(400, "Selecciona una persona o Todo el equipo")
+    _validar_documento(datos.ruc_cedula)
     if db.query(Cliente.id).filter_by(ruc_cedula=datos.ruc_cedula).first():
         raise HTTPException(409, "Ya existe un cliente con ese RUC o cédula")
 
@@ -112,6 +119,9 @@ def crear_cliente(db: Session, datos: ClienteCrear, usuario_actual: Usuario) -> 
 def editar_cliente(db: Session, cliente_id: int, datos: ClienteEditar, usuario_actual: Usuario) -> Cliente:
     cliente = obtener_cliente_o_404(db, cliente_id, usuario_actual)
     datos_dict = datos.model_dump(exclude_unset=True)
+    # Solo si cambia: un cliente antiguo con documento inválido debe poder editarse.
+    if "ruc_cedula" in datos_dict and datos_dict["ruc_cedula"] != cliente.ruc_cedula:
+        _validar_documento(datos_dict["ruc_cedula"])
     regimen = datos_dict.get("regimen_tributario", cliente.regimen_tributario)
     periodicidad = datos_dict.get("periodicidad_iva", cliente.periodicidad_iva)
     if regimen == "rimpe_negocio_popular" and periodicidad not in (None, "no_aplica"):

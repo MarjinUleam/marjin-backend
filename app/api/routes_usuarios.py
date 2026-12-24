@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.database import get_db
 from app.core.deps import requerir_administrador, requerir_gerente_o_administrador
+from app.core.identificacion import es_cedula_valida
 from app.core.security import hash_password
 from app.models.auditoria import Auditoria
 from app.models.cliente import Cliente
@@ -26,6 +27,11 @@ from app.schemas.usuario import (
 )
 
 router = APIRouter(prefix="/api/v1/usuarios", tags=["Usuarios"])
+
+
+def _validar_cedula(cedula: str | None) -> None:
+    if not es_cedula_valida(cedula):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="La cédula ingresada no es válida")
 
 
 ROLES_PROTEGIDOS_DE_QUEDAR_EN_CERO = {
@@ -81,6 +87,7 @@ def crear_usuario(datos: UsuarioCrear, db: Session = Depends(get_db), usuario_ac
     existe = db.query(Usuario).filter(Usuario.email == datos.email).first()
     if existe:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Ese correo ya está registrado")
+    _validar_cedula(datos.cedula)
 
     password_temporal = secrets.token_urlsafe(9)
 
@@ -119,6 +126,9 @@ def editar_usuario(usuario_id: int, datos: UsuarioEditar, db: Session = Depends(
         _validar_no_es_el_unico_activo_del_rol(db, usuario, "cambiar el rol de")
 
     datos_dict = datos.model_dump(exclude_unset=True)
+    # Solo si cambia: una cuenta antigua con cédula inválida debe poder editarse.
+    if "cedula" in datos_dict and datos_dict["cedula"] != usuario.cedula:
+        _validar_cedula(datos_dict["cedula"])
 
     if "password" in datos_dict:
         password_plano = datos_dict.pop("password")

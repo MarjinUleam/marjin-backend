@@ -123,7 +123,7 @@ def test_regimen_pendiente_no_inventa_obligaciones(db, mundo):
 
 
 def test_crear_asignado_y_duplicado(db, mundo):
-    c = cliente_service.crear_cliente(db, ClienteCrear(nombre_cliente='Importado',ruc_cedula='0912345679', usuario_responsable_id=mundo.ana.id), mundo.gerente)
+    c = cliente_service.crear_cliente(db, ClienteCrear(nombre_cliente='Importado',ruc_cedula='0912345675', usuario_responsable_id=mundo.ana.id), mundo.gerente)
     assert c.usuario_responsable_id == mundo.ana.id
     with pytest.raises(HTTPException) as e:
         cliente_service.crear_cliente(db, ClienteCrear(nombre_cliente='Duplicado',ruc_cedula=c.ruc_cedula), mundo.gerente)
@@ -133,7 +133,7 @@ def test_crear_asignado_y_duplicado(db, mundo):
 
 
 def test_observacion_inicial_se_guarda_en_historial(db, mundo):
-    c = cliente_service.crear_cliente(db, ClienteCrear(nombre_cliente='Cliente nuevo', ruc_cedula='0912345679',
+    c = cliente_service.crear_cliente(db, ClienteCrear(nombre_cliente='Cliente nuevo', ruc_cedula='0912345675',
         observacion='  Atención desde octubre; períodos anteriores pendientes.  '), mundo.ana)
     nota = s.notas(db, mundo.ana, c.id)[0]
     assert nota.contenido == 'Atención desde octubre; períodos anteriores pendientes.'

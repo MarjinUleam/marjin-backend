@@ -33,10 +33,10 @@ def test_ficha_incluye_referencia_del_ruc_y_dia_personalizado(db, mundo):
 def test_al_crear_no_se_acepta_un_dia_posterior_al_corte(db, mundo):
     with pytest.raises(HTTPException) as error:
         cliente_service.crear_cliente(db, ClienteCrear(nombre_cliente="Cliente anticipado",
-            ruc_cedula="0912345610001", regimen_tributario="por_confirmar", dia_atencion=11), mundo.gerente)
+            ruc_cedula="0912345618001", regimen_tributario="por_confirmar", dia_atencion=11), mundo.gerente)
     assert error.value.status_code == 400
     assert "1 y 10" in error.value.detail
-    assert db.query(Cliente).filter_by(ruc_cedula="0912345610001").first() is None
+    assert db.query(Cliente).filter_by(ruc_cedula="0912345618001").first() is None
 
 
 @pytest.mark.parametrize("dia", [1, 22, None])
@@ -64,7 +64,7 @@ def test_un_dia_historico_no_impide_editar_otros_campos(db, mundo):
 def test_el_dia_se_valida_con_el_ruc_nuevo_si_se_editan_juntos(db, mundo):
     with pytest.raises(HTTPException) as error:
         cliente_service.editar_cliente(db, mundo.cliente_ana.id,
-            ClienteEditar(ruc_cedula="0912345610001", dia_atencion=15), mundo.gerente)
+            ClienteEditar(ruc_cedula="0912345618001", dia_atencion=15), mundo.gerente)
     assert error.value.status_code == 400
     assert mundo.cliente_ana.ruc_cedula == "0912345678001"
 
