@@ -2,7 +2,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import get_current_user, requerir_gerente
+from app.core.deps import get_current_user, requerir_permiso
 from app.models.comentario_tarea import ComentarioTarea
 from app.models.historial_tarea import HistorialTarea
 from app.models.usuario import Usuario
@@ -101,7 +101,7 @@ def marcar_requisitos_listos(
     return tarea_service.marcar_requisitos_listos(db, tarea_id, usuario, datos.observacion)
 
 
-@router.patch("/{tarea_id}/declarar", response_model=TareaRespuesta, dependencies=[Depends(requerir_gerente)])
+@router.patch("/{tarea_id}/declarar", response_model=TareaRespuesta, dependencies=[Depends(requerir_permiso("declarar"))])
 def declarar_tarea(
     tarea_id: int,
     datos: TareaDeclarar = Body(default_factory=TareaDeclarar),
@@ -136,7 +136,7 @@ def obtener_historial(tarea_id: int, db: Session = Depends(get_db), usuario: Usu
     return tarea_service.obtener_historial(db, tarea_id, usuario)
 
 
-@router.delete("/{tarea_id}", status_code=204, dependencies=[Depends(requerir_gerente)])
+@router.delete("/{tarea_id}", status_code=204, dependencies=[Depends(requerir_permiso("eliminar_tareas"))])
 def eliminar_tarea(tarea_id: int, db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_user)):
     tarea_service.eliminar_tarea(db, tarea_id, usuario)
 

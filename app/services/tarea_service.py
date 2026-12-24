@@ -7,6 +7,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.fechas import hoy_ecuador, validar_fecha_tarea
+from app.core.permisos import puede
 from app.models.auditoria import Auditoria
 from app.models.calendario_vencimiento import CalendarioVencimientoSRI
 from app.models.cliente import Cliente
@@ -174,7 +175,8 @@ def obtener_tarea_financiera_o_404(db: Session, tarea_id: int, usuario_actual: U
     tarea = tarea_repository.obtener_por_id(db, tarea_id, cargar_aportes=False)
     if tarea is None:
         raise HTTPException(404, "Tarea no encontrada")
-    if not _es_gerente(usuario_actual) and tarea.usuario_asignado_id != usuario_actual.id:
+    # Quien confirma pagos necesita ver el de cualquier tarea.
+    if not puede(usuario_actual, "confirmar_pagos") and tarea.usuario_asignado_id != usuario_actual.id:
         raise HTTPException(403, "No tienes acceso a los pagos de esta tarea")
     return tarea
 
@@ -508,7 +510,7 @@ def cambiar_estado(
     es_declaracion = tarea.tipo == "declaracion"
     if nuevo_estado == "completada" and es_declaracion:
         return declarar_tarea(db, tarea_id, usuario_actual, None, observacion)
-    if tarea.estado == "completada" and es_declaracion and not _es_gerente(usuario_actual):
+    if tarea.estado == "completada" and es_declaracion and not puede(usuario_actual, "declarar"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Solo el Gerente puede reabrir una declaración que ya fue presentada",
@@ -604,7 +606,7 @@ def declarar_tarea(
     completada y marcada como declarada, con quién, cuándo y dónde (SRI u
     Omega — si no se indica, el que tenga configurado el cliente).
     """
-    if not _es_gerente(usuario_actual):
+    if not puede(usuario_actual, "declarar"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Solo el Gerente puede declarar. Marca los requisitos como listos y él la presentará",
@@ -862,8 +864,11 @@ def generar_tareas_automaticas_de_vencimientos(db: Session, dias_anticipacion: i
 
 def eliminar_tarea(db: Session, tarea_id: int, usuario_actual: Usuario) -> None:
     """Solo el Gerente puede llegar aquí (se valida en el router)."""
-    if not _es_gerente(usuario_actual):
+    if not puede(usuario_actual, "eliminar_tareas"):
         raise HTTPException(403, "Solo la gerente puede eliminar tareas")
+    # Con el permiso, una trabajadora elimina solo las tareas que ya puede ver.
+    if not _es_gerente(usuario_actual):
+        obtener_tarea_o_404(db, tarea_id, usuario_actual)
     tarea = tarea_repository.obtener_por_id(db, tarea_id)
     if tarea is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tarea no encontrada")

@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import JSON, Boolean, Column, Date, DateTime, ForeignKey, Integer, String, func, text
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -19,6 +19,8 @@ class Usuario(Base):
     # (Gerente/Gerenta, Trabajador/Trabajadora, Administrador/Administradora);
     # no afecta permisos ni lógica de negocio.
     genero = Column(String(20), nullable=True)
+    # Permisos otorgados por el Administrador (ver app/core/permisos.py).
+    permisos = Column(JSON, nullable=False, default=list, server_default=text("'[]'"))
     avatar_url = Column(String(500), nullable=True)
     password_hash = Column(String(255), nullable=False)
     activo = Column(Boolean, nullable=False, default=True)

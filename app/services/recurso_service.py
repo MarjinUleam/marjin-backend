@@ -1,6 +1,7 @@
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.permisos import puede
 from app.core.security import agregar_token_a_url
 from app.core.storage import eliminar_archivo
 from app.models.recurso_compartido import PermisoRecurso, RecursoCompartido
@@ -14,7 +15,7 @@ def listar_recursos_visibles(db: Session, usuario_actual: Usuario) -> list[Recur
     permiso explícito (un administrador tampoco tiene permisos por defecto,
     así que naturalmente no ve ninguno).
     """
-    if usuario_actual.rol.codigo == "gerente":
+    if puede(usuario_actual, "plantillas_archivos"):
         recursos = db.query(RecursoCompartido).all()
     else:
         recursos = (

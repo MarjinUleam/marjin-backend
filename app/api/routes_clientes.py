@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import get_current_user, requerir_gerente
+from app.core.deps import get_current_user, requerir_permiso
 from app.models.usuario import Usuario
 from app.schemas.cliente import ClienteCrear, ClienteEditar, ClienteReasignar, ClienteRespuesta
 from app.services import cliente_service
@@ -15,7 +15,7 @@ def listar_clientes(db: Session = Depends(get_db), usuario: Usuario = Depends(ge
     return cliente_service.listar_clientes_visibles(db, usuario)
 
 
-@router.patch("/compartir-equipo", dependencies=[Depends(requerir_gerente)])
+@router.patch("/compartir-equipo", dependencies=[Depends(requerir_permiso("reasignar_clientes"))])
 def compartir_clientes(db: Session = Depends(get_db), usuario: Usuario = Depends(get_current_user)):
     return cliente_service.compartir_todos(db, usuario)
 
@@ -40,7 +40,7 @@ def editar_cliente(
     return cliente_service.editar_cliente(db, cliente_id, datos, usuario)
 
 
-@router.patch("/{cliente_id}/reasignar", response_model=ClienteRespuesta, dependencies=[Depends(requerir_gerente)])
+@router.patch("/{cliente_id}/reasignar", response_model=ClienteRespuesta, dependencies=[Depends(requerir_permiso("reasignar_clientes"))])
 def reasignar_cliente(
     cliente_id: int,
     datos: ClienteReasignar,

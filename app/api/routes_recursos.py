@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, File, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import get_current_user, requerir_gerente
+from app.core.deps import get_current_user, requerir_permiso
 from app.core.storage import guardar_archivo
 from app.models.usuario import Usuario
 from app.schemas.recurso import PermisoCrear, PermisoRespuesta, RecursoRespuesta
@@ -16,7 +16,7 @@ def listar_recursos(db: Session = Depends(get_db), usuario: Usuario = Depends(ge
     return recurso_service.listar_recursos_visibles(db, usuario)
 
 
-@router.post("", response_model=RecursoRespuesta, status_code=201, dependencies=[Depends(requerir_gerente)])
+@router.post("", response_model=RecursoRespuesta, status_code=201, dependencies=[Depends(requerir_permiso("plantillas_archivos"))])
 def subir_recurso(
     nombre: str,
     archivo: UploadFile = File(...),
@@ -31,12 +31,12 @@ def subir_recurso(
     "/{recurso_id}/permisos",
     response_model=PermisoRespuesta,
     status_code=201,
-    dependencies=[Depends(requerir_gerente)],
+    dependencies=[Depends(requerir_permiso("plantillas_archivos"))],
 )
 def otorgar_permiso(recurso_id: int, datos: PermisoCrear, db: Session = Depends(get_db)):
     return recurso_service.otorgar_permiso(db, recurso_id, datos.usuario_id, datos.tipo_permiso)
 
 
-@router.delete("/{recurso_id}", status_code=204, dependencies=[Depends(requerir_gerente)])
+@router.delete("/{recurso_id}", status_code=204, dependencies=[Depends(requerir_permiso("plantillas_archivos"))])
 def eliminar_recurso(recurso_id: int, db: Session = Depends(get_db)):
     recurso_service.eliminar_recurso(db, recurso_id)

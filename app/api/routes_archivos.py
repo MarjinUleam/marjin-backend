@@ -2,11 +2,11 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import requerir_gerente
+from app.core.deps import requerir_permiso
 from app.schemas.archivo import ArchivoRespuesta
 from app.services import archivo_service
 
-router = APIRouter(prefix="/api/v1/archivos", tags=["Archivos"], dependencies=[Depends(requerir_gerente)])
+router = APIRouter(prefix="/api/v1/archivos", tags=["Archivos"], dependencies=[Depends(requerir_permiso("plantillas_archivos"))])
 
 
 @router.get("", response_model=list[ArchivoRespuesta])

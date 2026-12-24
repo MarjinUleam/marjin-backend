@@ -46,6 +46,7 @@ def _usuario_actual_respuesta(usuario: Usuario) -> UsuarioActual:
         numero_telefonico=usuario.numero_telefonico,
         avatar_url=usuario.avatar_url,
         debe_cambiar_password=usuario.debe_cambiar_password,
+        permisos=usuario.permisos or [],
     )
 
 

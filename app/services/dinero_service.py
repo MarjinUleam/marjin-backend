@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.fechas import hoy_ecuador
+from app.core.permisos import puede
 from app.models.auditoria import Auditoria
 from app.models.cliente import Cliente
 from app.models.cuenta_dinero import CuentaDinero
@@ -37,6 +38,10 @@ LIMITE_MAXIMO_MOVIMIENTOS = 2000
 
 def _es_gerente(usuario: Usuario) -> bool:
     return usuario.rol.codigo == "gerente"
+
+
+def _ve_saldos(usuario: Usuario) -> bool:
+    return puede(usuario, "cuadre") or puede(usuario, "cuentas")
 
 
 def exigir_maneja_dinero(usuario: Usuario) -> None:
@@ -80,8 +85,8 @@ def listar_cuentas(db: Session, usuario_actual: Usuario, solo_activas: bool = Fa
         query = query.filter(CuentaDinero.activa == True)  # noqa: E712
     # La Caja primero, luego los bancos por nombre.
     cuentas = query.order_by(case((CuentaDinero.tipo == "caja", 0), else_=1), CuentaDinero.nombre).all()
-    saldos = _saldos_por_cuenta(db) if _es_gerente(usuario_actual) else {}
-    ver_saldos = _es_gerente(usuario_actual)
+    ver_saldos = _ve_saldos(usuario_actual)
+    saldos = _saldos_por_cuenta(db) if ver_saldos else {}
     return [_cuenta_respuesta(c, saldos.get(c.id, Decimal("0")), ver_saldos) for c in cuentas]
 
 
@@ -315,7 +320,8 @@ def listar_movimientos(
     """
     exigir_maneja_dinero(usuario_actual)
     query = db.query(MovimientoDinero)
-    if not _es_gerente(usuario_actual):
+    # Cuadrar o anular exige ver el libro completo.
+    if not (puede(usuario_actual, "cuadre") or puede(usuario_actual, "confirmar_pagos")):
         de_mis_tareas = db.query(Tarea.id).filter(Tarea.usuario_asignado_id == usuario_actual.id)
         query = query.filter(
             or_(

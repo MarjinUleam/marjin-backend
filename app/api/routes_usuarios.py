@@ -99,6 +99,10 @@ def crear_usuario(datos: UsuarioCrear, db: Session = Depends(get_db), usuario_ac
         debe_cambiar_password=True,
     )
     db.add(usuario)
+    db.flush()
+    db.refresh(usuario)
+    if usuario.rol.codigo != "trabajador":
+        usuario.permisos = []
     db.commit()
     db.refresh(usuario)
 
@@ -143,15 +147,26 @@ def editar_usuario(usuario_id: int, datos: UsuarioEditar, db: Session = Depends(
             # más que ella debería conocer su contraseña real por mucho tiempo).
             usuario.debe_cambiar_password = True
 
+    if datos_dict.get("permisos") is None:
+        datos_dict.pop("permisos", None)
+    permisos_anteriores = sorted(usuario.permisos or [])
     for campo, valor in datos_dict.items():
         setattr(usuario, campo, valor)
+    # Los permisos son del rol Trabajador: al cambiar de rol se retiran.
+    db.flush()
+    db.refresh(usuario)
+    if usuario.rol.codigo != "trabajador":
+        usuario.permisos = []
+    permisos_nuevos = sorted(usuario.permisos or [])
 
     db.commit()
     db.refresh(usuario)
 
     db.add(Auditoria(
         usuario_id=usuario_actual.id, accion="editar", tabla_afectada="usuarios",
-        registro_id=usuario.id, detalle=f"Se editó al usuario {usuario.nombre}",
+        registro_id=usuario.id, detalle=f"Se editó al usuario {usuario.nombre}" + (
+            f". Permisos: {', '.join(permisos_nuevos) or 'ninguno'}" if permisos_nuevos != permisos_anteriores else ""
+        ),
     ))
     db.commit()
     return usuario

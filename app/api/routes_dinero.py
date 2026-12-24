@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import get_current_user, requerir_gerente
+from app.core.deps import get_current_user, requerir_permiso
 from app.models.usuario import Usuario
 from app.schemas.dinero import (
     CuadreDia,
@@ -32,19 +32,19 @@ def listar_cuentas(
 
 
 @router.post("/cuentas", response_model=CuentaRespuesta, status_code=201)
-def crear_cuenta(datos: CuentaCrear, db: Session = Depends(get_db), usuario: Usuario = Depends(requerir_gerente)):
+def crear_cuenta(datos: CuentaCrear, db: Session = Depends(get_db), usuario: Usuario = Depends(requerir_permiso("cuentas"))):
     return dinero_service.crear_cuenta(db, datos, usuario)
 
 
 @router.put("/cuentas/{cuenta_id}", response_model=CuentaRespuesta)
 def editar_cuenta(
-    cuenta_id: int, datos: CuentaEditar, db: Session = Depends(get_db), usuario: Usuario = Depends(requerir_gerente)
+    cuenta_id: int, datos: CuentaEditar, db: Session = Depends(get_db), usuario: Usuario = Depends(requerir_permiso("cuentas"))
 ):
     return dinero_service.editar_cuenta(db, cuenta_id, datos, usuario)
 
 
 @router.get("/cuadre", response_model=CuadreDia)
-def obtener_cuadre(fecha: date, db: Session = Depends(get_db), usuario: Usuario = Depends(requerir_gerente)):
+def obtener_cuadre(fecha: date, db: Session = Depends(get_db), usuario: Usuario = Depends(requerir_permiso("cuadre"))):
     return cuadre_service.obtener_dia(db, fecha)
 
 
@@ -54,7 +54,7 @@ def guardar_cuadre(
     cuenta_id: int,
     datos: CuadreGuardar,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(requerir_gerente),
+    usuario: Usuario = Depends(requerir_permiso("cuadre")),
 ):
     return cuadre_service.guardar(db, fecha, cuenta_id, datos, usuario)
 
@@ -112,6 +112,6 @@ def anular_movimiento(
     movimiento_id: int,
     datos: MovimientoAnular,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(requerir_gerente),
+    usuario: Usuario = Depends(requerir_permiso("confirmar_pagos")),
 ):
     return dinero_service.anular_movimiento(db, movimiento_id, datos.motivo, usuario)

@@ -5,6 +5,7 @@ from fastapi import HTTPException, status
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.core.permisos import puede
 from app.core.security import agregar_token_a_url
 from app.core.storage import eliminar_archivo
 from app.models.pago import ComprobantePago, Pago
@@ -119,7 +120,7 @@ def listar_pagos_visibles(
     """
     if usuario_actual.rol.codigo not in ("gerente", "trabajador"):
         return []
-    if usuario_actual.rol.codigo == "gerente":
+    if puede(usuario_actual, "confirmar_pagos"):
         pagos = pago_repository.obtener_todos(db, estado, fecha_desde, fecha_hasta)
     else:
         pagos = pago_repository.obtener_por_usuario_asignado(db, usuario_actual.id, estado, fecha_desde, fecha_hasta)
@@ -138,7 +139,7 @@ def marcar_pago(db: Session, pago_id: int, nuevo_estado: str, usuario_actual: Us
         # El pago solo queda confirmado como definitivo cuando el Gerente lo
         # verifica. El comprobante digital es opcional: también se reciben
         # pagos físicos. Confirmar no registra otro ingreso de dinero.
-        if usuario_actual.rol.codigo != "gerente":
+        if not puede(usuario_actual, "confirmar_pagos"):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Solo el Gerente puede confirmar un pago como pagado.",

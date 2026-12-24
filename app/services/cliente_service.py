@@ -4,6 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.identificacion import es_documento_valido
+from app.core.permisos import puede
 from app.models.auditoria import Auditoria
 from app.models.cliente import Cliente
 from app.models.gestion_cliente import NotaCliente
@@ -81,7 +82,7 @@ def crear_cliente(db: Session, datos: ClienteCrear, usuario_actual: Usuario) -> 
     """
     if usuario_actual.rol.codigo not in ("gerente", "trabajador"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tu rol no puede crear clientes")
-    if datos.equipo_responsable and usuario_actual.rol.codigo != "gerente":
+    if datos.equipo_responsable and not puede(usuario_actual, "reasignar_clientes"):
         raise HTTPException(403, "Solo la gerente puede compartir clientes con todo el equipo")
     if datos.equipo_responsable and datos.usuario_responsable_id is not None:
         raise HTTPException(400, "Selecciona una persona o Todo el equipo")
@@ -94,12 +95,12 @@ def crear_cliente(db: Session, datos: ClienteCrear, usuario_actual: Usuario) -> 
         raise HTTPException(400, "Para Negocio Popular la periodicidad de IVA debe ser No aplica")
     responsable_id = datos.usuario_responsable_id or usuario_actual.id
     if responsable_id != usuario_actual.id:
-        if usuario_actual.rol.codigo != "gerente":
+        if not puede(usuario_actual, "reasignar_clientes"):
             raise HTTPException(403, "Solo la gerente puede asignar otra responsable")
         responsable = db.query(Usuario).filter_by(id=responsable_id).first()
         if not responsable or not responsable.activo or responsable.rol.codigo != "trabajador":
             raise HTTPException(400, "Selecciona una trabajadora activa")
-    if usuario_actual.rol.codigo != "gerente" and any(campos.get(c) is not None for c in ("inicio_servicio", "dia_atencion", "tarifa_mensual")):
+    if not puede(usuario_actual, "cobros") and any(campos.get(c) is not None for c in ("inicio_servicio", "dia_atencion", "tarifa_mensual")):
         raise HTTPException(403, "Solo la gerente puede definir las condiciones del servicio")
     cliente = Cliente(
         **campos,
@@ -128,7 +129,7 @@ def editar_cliente(db: Session, cliente_id: int, datos: ClienteEditar, usuario_a
         if "periodicidad_iva" in datos_dict:
             raise HTTPException(400, "Para Negocio Popular la periodicidad de IVA debe ser No aplica")
         datos_dict["periodicidad_iva"] = None
-    if usuario_actual.rol.codigo != "gerente" and {"inicio_servicio", "dia_atencion", "tarifa_mensual"} & datos_dict.keys():
+    if not puede(usuario_actual, "cobros") and {"inicio_servicio", "dia_atencion", "tarifa_mensual"} & datos_dict.keys():
         raise HTTPException(403, "Solo la gerente puede cambiar las condiciones del servicio")
     if "dia_atencion" in datos_dict:
         _validar_dia_atencion(datos_dict.get("ruc_cedula", cliente.ruc_cedula), datos_dict["dia_atencion"])
@@ -161,11 +162,14 @@ def reasignar_cliente(db: Session, cliente_id: int, nuevo_responsable_id: int | 
     requerir_gerente). Aquí además dejamos rastro en Auditoría, porque
     reasignar clientes es la acción más sensible del sistema.
     """
-    if usuario_actual.rol.codigo != "gerente":
+    if not puede(usuario_actual, "reasignar_clientes"):
         raise HTTPException(403, "Solo la gerente puede reasignar clientes")
     cliente = db.query(Cliente).filter_by(id=cliente_id).with_for_update().first()
     if cliente is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cliente no encontrado")
+    # Con el permiso, una trabajadora reasigna los clientes a los que ya tiene acceso.
+    if usuario_actual.rol.codigo != "gerente" and not cliente.permite_acceso(usuario_actual):
+        raise HTTPException(403, "No tienes acceso a este cliente")
     if equipo_responsable and nuevo_responsable_id is not None:
         raise HTTPException(400, "Selecciona una persona o Todo el equipo")
     if not equipo_responsable:
@@ -197,11 +201,13 @@ def reasignar_cliente(db: Session, cliente_id: int, nuevo_responsable_id: int | 
 
 def compartir_todos(db: Session, usuario_actual: Usuario) -> dict:
     """Comparte los clientes activos actuales y audita el lote en una transacción."""
-    if usuario_actual.rol.codigo != "gerente":
+    if not puede(usuario_actual, "reasignar_clientes"):
         raise HTTPException(403, "Solo la gerente puede compartir clientes con todo el equipo")
-    clientes = db.query(Cliente).filter(Cliente.activo.is_(True), Cliente.equipo_responsable.is_(False)).order_by(
-        Cliente.id
-    ).with_for_update().all()
+    consulta = db.query(Cliente).filter(Cliente.activo.is_(True), Cliente.equipo_responsable.is_(False))
+    # "Todos" de una trabajadora son los suyos.
+    if usuario_actual.rol.codigo != "gerente":
+        consulta = consulta.filter(Cliente.usuario_responsable_id == usuario_actual.id)
+    clientes = consulta.order_by(Cliente.id).with_for_update().all()
     for cliente in clientes:
         cliente.equipo_responsable = True
         db.add(Auditoria(usuario_id=usuario_actual.id, accion="reasignar", tabla_afectada="clientes",

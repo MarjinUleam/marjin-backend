@@ -25,6 +25,8 @@ class UsuarioActual(BaseModel):
     # El frontend usa esto para mandar al usuario a cambiar su contraseña
     # antes de dejarlo usar el resto de la app (ver login.js).
     debe_cambiar_password: bool = False
+    # Lo que el Administrador le otorgó además de lo propio de su rol.
+    permisos: list[str] = []
 
 
 class MiPerfilEditar(BaseModel):

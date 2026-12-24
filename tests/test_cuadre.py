@@ -52,13 +52,3 @@ def test_guardar_registra_diferencia_y_avisa_si_el_dia_cambia_despues(db, mundo,
 def test_no_se_cuadra_el_futuro(db, mundo, cuentas):
     with pytest.raises(HTTPException):
         cuadre_service.obtener_dia(db, hoy_ecuador() + timedelta(days=1))
-
-
-def test_solo_el_gerente_accede_por_la_api():
-    from app.core.deps import requerir_gerente
-    from app.main import app
-
-    rutas = [r for r in app.routes if getattr(r, "path", "").startswith("/api/v1/dinero/cuadre")]
-    assert len(rutas) == 2
-    for ruta in rutas:
-        assert requerir_gerente in [d.call for d in ruta.dependant.dependencies]

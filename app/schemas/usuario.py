@@ -2,6 +2,8 @@ from datetime import date, datetime
 from typing import Literal
 from pydantic import BaseModel, EmailStr, ConfigDict, Field
 
+from app.core.permisos import Permiso
+
 Genero = Literal["masculino", "femenino"]
 
 # 1. Esquema anidado para devolver los datos del Rol
@@ -29,6 +31,7 @@ class UsuarioCrear(UsuarioBase):
     # una sola vez al Administrador para entregarla a la persona.
     numero_telefonico: str
     rol_id: int
+    permisos: list[Permiso] = []
 
 
 class UsuarioReasignarTodo(BaseModel):
@@ -43,6 +46,7 @@ class UsuarioEditar(BaseModel):
     fecha_nacimiento: date | None = None
     rol_id: int | None = None
     genero: Genero | None = None
+    permisos: list[Permiso] | None = None
     password: str | None = Field(default=None, min_length=6)
 
 
@@ -53,6 +57,7 @@ class UsuarioRespuesta(UsuarioBase):
     rol_id: int
     activo: bool
     avatar_url: str | None = None
+    permisos: list[str] = []
     fecha_creacion: datetime
     ultimo_acceso: datetime | None = None
     

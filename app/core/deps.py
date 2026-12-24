@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.core.security import decode_access_token
+from app.core.permisos import Permiso, puede
 from app.models.usuario import Usuario
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/v1/auth/login")
@@ -61,6 +62,18 @@ def requerir_gerente(usuario: Usuario = Depends(get_current_user)) -> Usuario:
         )
     return usuario
 
+
+def requerir_permiso(permiso: Permiso):
+    """Gerente, o trabajador a quien el Administrador le otorgó ese permiso."""
+    def dependencia(usuario: Usuario = Depends(get_current_user)) -> Usuario:
+        if not puede(usuario, permiso):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="No tienes permiso para realizar esta acción"
+            )
+        return usuario
+
+    dependencia.permiso = permiso
+    return dependencia
 
 def requerir_administrador(usuario: Usuario = Depends(get_current_user)) -> Usuario:
     """
