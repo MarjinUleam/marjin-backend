@@ -10,7 +10,7 @@ alembic/    Migraciones de la base de datos
 scripts/    Importaciones puntuales
 tests/      Pruebas
 seed.py     Roles y cuentas iniciales
-docker/     Instalación con Docker: API + PostgreSQL + tareas diarias + respaldos
+docker/     Instalación con Docker: la API en un contenedor; PostgreSQL, tareas diarias y respaldos en el servidor
 deploy/     Instalación nativa en Ubuntu/Debian con systemd (sin Docker)
 docs/       Guía de instalación en máquinas virtuales
 ```
@@ -19,7 +19,7 @@ docs/       Guía de instalación en máquinas virtuales
 
 Elige una vía:
 
-- **Docker:** `cd docker && bash iniciar.sh`. Ver [docs/Guia_instalacion_MARJIN_Docker.md](docs/Guia_instalacion_MARJIN_Docker.md).
+- **Docker** (con PostgreSQL ya instalado en el servidor): `cd docker && bash iniciar.sh`. Ver [docs/Guia_instalacion_MARJIN_Docker.md](docs/Guia_instalacion_MARJIN_Docker.md).
 - **Docker en Windows:** ver [docs/Guia_servidor_Windows.md](docs/Guia_servidor_Windows.md).
 - **Nativa:** `sudo bash deploy/instalar.sh` en Ubuntu 24.04 o Debian 12.
 

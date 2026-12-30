@@ -2,28 +2,28 @@
 
 Versión del sistema: 1.0.35 · Guía del 23 de diciembre de 2026
 
-El **servidor** (API + PostgreSQL + tareas diarias + respaldos) corre en contenedores Docker dentro de una VM Linux. La **aplicación de escritorio** se instala como programa normal de Windows en otras VM. Todo se instala con **archivos locales**, sin GitHub.
+El **servidor** es una VM Linux: la API corre en un contenedor Docker, y PostgreSQL, las tareas diarias, los respaldos y la actualización automática funcionan directamente en la VM. La **aplicación de escritorio** se instala como programa normal de Windows en otras VM. Todo se instala con **archivos locales**, sin GitHub.
 
-> **Kit Docker:** esta guía usa el kit de la carpeta [docker/](../docker/): `Dockerfile`, `docker-compose.yml`, `iniciar.sh`, `respaldar.sh`, `tareas-diarias.sh` y `.env.ejemplo`. Está en el repositorio `marjin-backend`. No se ha probado en máquinas virtuales: haz la prueba final de la sección 7 antes de usarlo con datos reales.
+> **Kit Docker:** esta guía usa el kit de la carpeta [docker/](../docker/): `Dockerfile`, `docker-compose.yml`, `iniciar.sh`, `instalar-tareas-servidor.sh`, `respaldar.sh`, `tareas-diarias.sh`, `crear-base.sql` y `.env.ejemplo`. Está en el repositorio `marjin-backend`. No se ha probado en máquinas virtuales: haz la prueba final de la sección 7 antes de usarlo con datos reales.
 
 ## 1. Qué se instala y dónde
 
 | Máquina virtual | Sistema | Qué lleva |
 | --- | --- | --- |
-| **VM-SERVIDOR** | Ubuntu 24.04 LTS (o Debian 12) con Docker | Contenedores: `db` (PostgreSQL 16), `backend` (API), `tareas` (avisos diarios), `respaldo` (copia diaria) |
+| **VM-SERVIDOR** | Ubuntu 24.04 LTS (o Debian 12) con Docker y PostgreSQL | Contenedor `backend` (API). En la VM: PostgreSQL, avisos diarios y copia diaria (systemd) |
 | **VM-CLIENTE** (una o más) | Windows 10/11 de 64 bits | Aplicación de escritorio MARJIN |
 | **PC-COMPILACIÓN** | Windows con Node.js 24 | Genera el instalador `.exe` (puede ser la PC de desarrollo) |
 
 ```
  VM-CLIENTE ──┐
- VM-CLIENTE ──┼── http://IP-SERVIDOR:8000 ──► VM-SERVIDOR (Docker)
- VM-CLIENTE ──┘                               ├─ backend  :8000 (único puerto publicado)
-                                              ├─ db       (solo red interna de Docker)
-                                              ├─ tareas   (07:00 diario)
-                                              └─ respaldo (02:00 diario → ./respaldos)
+ VM-CLIENTE ──┼── http://IP-SERVIDOR:8000 ──► VM-SERVIDOR
+ VM-CLIENTE ──┘                               ├─ backend    :8000 (contenedor Docker)
+                                              ├─ PostgreSQL :5432 (en la VM; cerrado a la red)
+                                              ├─ tareas     (systemd, 07:00 diario)
+                                              └─ respaldo   (systemd, 02:00 diario → ./respaldos)
 ```
 
-Los escritorios hablan solo con la API. PostgreSQL **no** publica ningún puerto.
+Los escritorios hablan solo con la API. PostgreSQL solo acepta conexiones de la propia VM y de la red interna de Docker.
 
 Recursos mínimos: VM-SERVIDOR 2 núcleos, 2 GB de RAM y 25 GB de disco; VM-CLIENTE 2 núcleos, 4 GB de RAM y 5 GB libres.
 
@@ -68,12 +68,12 @@ El resultado está en `dist\` (por ejemplo `Marjin Setup 1.0.35.exe`). No public
 
 ### 4.1 Sistema y Docker
 
-Instala Ubuntu Server 24.04 con OpenSSH, configura la IP fija y la zona horaria. La primera instalación **necesita internet** (paquetes, imágenes `python` y `postgres`, dependencias de `pip`).
+Instala Ubuntu Server 24.04 con OpenSSH, configura la IP fija y la zona horaria. La primera instalación **necesita internet** (paquetes, imagen `python`, dependencias de `pip`).
 
 ```bash
 sudo timedatectl set-timezone America/Guayaquil
 sudo apt update
-sudo apt install -y docker.io docker-compose-v2 curl openssl
+sudo apt install -y docker.io docker-compose-v2 postgresql curl openssl
 sudo systemctl enable --now docker
 sudo usermod -aG docker $USER      # cierra sesión y vuelve a entrar para que surta efecto
 docker compose version
@@ -94,12 +94,14 @@ bash iniciar.sh
 `iniciar.sh`:
 
 - crea `.env` con una contraseña de base y una `SECRET_KEY` aleatorias (solo la primera vez);
-- construye la imagen del backend y levanta los cuatro contenedores (`docker compose up -d --build`);
+- crea el usuario y la base `marjin` en PostgreSQL, y le permite aceptar conexiones de la red interna de Docker (`172.16.0.0/12`); reinicia PostgreSQL;
+- construye la imagen del backend y levanta el contenedor (`docker compose up -d --build`);
 - espera a que la API responda; la API aplica las migraciones antes de arrancar;
 - en la primera instalación crea las cuentas de **Gerente** y **Administrador** con la contraseña de prueba `12345678` (o la que definas en `MARJIN_PASSWORD_INICIAL`);
+- programa en systemd las tareas diarias (07:00) y el respaldo (02:00);
 - imprime la URL para el escritorio.
 
-| Rol | Correo inicial (definido en `seed.py`) |
+| Rol | Correo inicial (o el de `MARJIN_CORREO_GERENTE` / `MARJIN_CORREO_ADMINISTRADOR`) |
 | --- | --- |
 | Gerente | gerente@example.com |
 | Administrador | administrador@example.com |
@@ -111,23 +113,27 @@ El primer acceso exige cambiar la contraseña: hazlo antes de exponer el servido
 ```bash
 sudo ufw allow from 192.168.1.0/24 to any port 22 proto tcp
 sudo ufw allow from 192.168.1.0/24 to any port 8000 proto tcp
+sudo ufw allow from 172.16.0.0/12 to any port 5432 proto tcp    # la API (Docker) hacia PostgreSQL
 sudo ufw enable
 ```
 
-> **Aviso de Docker y `ufw`:** Docker agrega sus propias reglas y puede saltarse `ufw` para los puertos publicados. Como solo se publica el 8000 y la base de datos no tiene puerto, el riesgo es la exposición del 8000. Si la VM está en una red de confianza no hay problema; si no, limita el acceso en el firewall del router o de la VM.
+No abras el 5432 al resto de la red.
+
+> **Aviso de Docker y `ufw`:** Docker agrega sus propias reglas y puede saltarse `ufw` para los puertos publicados. Como Docker solo publica el 8000, el riesgo es la exposición del 8000. Si la VM está en una red de confianza no hay problema; si no, limita el acceso en el firewall del router o de la VM.
 
 ### 4.4 Verificar
 
 ```bash
 cd ~/Marjin/docker
-docker compose ps                 # cuatro servicios "running"; backend y db "healthy"
+docker compose ps                 # backend "healthy"
+systemctl list-timers 'marjin-*'  # tareas y respaldo programados
 curl http://127.0.0.1:8000/
 docker compose logs --tail 50 backend
 ```
 
 Desde una VM-CLIENTE abre `http://192.168.1.10:8000/docs`. Si carga, la red funciona.
 
-El arranque automático tras reiniciar la VM lo da `restart: unless-stopped` más el servicio `docker` habilitado.
+El arranque automático tras reiniciar la VM lo da `restart: unless-stopped` más los servicios `docker` y `postgresql` habilitados.
 
 ## 5. Instalar cada VM-CLIENTE
 
@@ -139,7 +145,7 @@ El arranque automático tras reiniciar la VM lo da `restart: unless-stopped` má
 
 ## 6. Respaldos
 
-El contenedor `respaldo` guarda cada noche a las 02:00, en `~/Marjin/docker/respaldos/`:
+El temporizador `marjin-docker-respaldo` del servidor guarda cada noche a las 02:00, en `~/Marjin/docker/respaldos/`:
 
 - `marjin_FECHA_bd.dump` (base de datos, verificada con `pg_restore -l`);
 - `marjin_FECHA_archivos.tar.gz` (documentos, comprobantes y avatares).
@@ -147,9 +153,9 @@ El contenedor `respaldo` guarda cada noche a las 02:00, en `~/Marjin/docker/resp
 Conserva 14 días (`BACKUP_RETENTION_DAYS` en `.env`). Respaldo inmediato y comprobación:
 
 ```bash
-docker compose exec respaldo bash /respaldar.sh una-vez
+bash respaldar.sh
 ls -lh respaldos/
-docker compose logs --tail 20 respaldo
+journalctl -u marjin-docker-respaldo -n 20 --no-pager
 ```
 
 **Copia a otra máquina (muy recomendable):** una copia en la misma VM no sirve si la VM se pierde. Este kit no la envía solo; usa una tarea del servidor. En VM-SERVIDOR, con una VM-RESPALDO con SSH y `rsync`:
@@ -170,9 +176,9 @@ Los respaldos **no están cifrados**; contienen datos de clientes. Protege el di
 - [ ] El Gerente y el Administrador inician sesión y cambian la contraseña.
 - [ ] El Administrador crea una trabajadora; ella entra desde otra VM-CLIENTE.
 - [ ] Se crea un cliente y se sube un documento; se ve desde la otra VM.
-- [ ] `docker compose exec respaldo bash /respaldar.sh una-vez` genera los dos archivos en `respaldos/`.
+- [ ] `bash respaldar.sh` genera los dos archivos en `respaldos/`.
 - [ ] Reinicia VM-SERVIDOR: `docker compose ps` muestra todo en marcha sin intervención.
-- [ ] `docker compose down` y `docker compose up -d`: los datos y documentos siguen ahí (viven en volúmenes con nombre).
+- [ ] `docker compose down` y `docker compose up -d`: los datos y documentos siguen ahí (la base está en la VM y los documentos en un volumen con nombre).
 
 ## 8. Actualizar manualmente
 
@@ -183,7 +189,7 @@ cd ~/Marjin && git pull --ff-only
 cd docker && bash iniciar.sh
 ```
 
-`iniciar.sh` hace un respaldo previo, reconstruye la imagen y la API aplica las migraciones al arrancar. No vuelve a crear usuarios ni cambia contraseñas; la base y los documentos se conservan en sus volúmenes. Para el escritorio, vuelve a compilar el `.exe` (sección 3.2) e instálalo en cada VM-CLIENTE. **Primero el servidor, después los escritorios.**
+`iniciar.sh` hace un respaldo previo, reconstruye la imagen y la API aplica las migraciones al arrancar. No vuelve a crear usuarios ni cambia contraseñas; la base y los documentos se conservan. Para el escritorio, vuelve a compilar el `.exe` (sección 3.2) e instálalo en cada VM-CLIENTE. **Primero el servidor, después los escritorios.**
 
 ## 8b. Actualización automática desde GitHub (main)
 
@@ -191,7 +197,7 @@ El servidor consulta `main` de `MarjinUleam/marjin-backend` **cada minuto** (sol
 
 1. hace un respaldo previo (si falla, no actualiza);
 2. avanza el checkout con `git merge --ff-only`;
-3. reconstruye los contenedores (la API migra la base al arrancar);
+3. reconstruye el contenedor de la API (la API migra la base al arrancar);
 4. si la API no responde, vuelve al commit anterior y no reintenta ese commit.
 
 Instalación (el servidor debe haberse **clonado con `git clone`**):
@@ -211,20 +217,44 @@ Esto **reemplaza** los datos actuales. Desde `~/Marjin/docker`:
 
 ```bash
 ls respaldos/                                     # elige la marca, p. ej. 2026-12-23_020000
-docker compose stop backend tareas
+MARCA=2026-12-23_020000
+docker compose stop backend
 
 # Base de datos
-docker compose exec -T db psql -U marjin -d postgres -c "DROP DATABASE marjin WITH (FORCE);" -c "CREATE DATABASE marjin OWNER marjin;"
-docker compose exec -T db pg_restore -U marjin -d marjin --no-owner < respaldos/marjin_MARCA_bd.dump
+sudo -u postgres psql -c "DROP DATABASE marjin WITH (FORCE)" -c "CREATE DATABASE marjin OWNER marjin"
+. ./comun.sh && cargar_bd
+pg_restore -d marjin --no-owner respaldos/marjin_${MARCA}_bd.dump
 
 # Archivos subidos
 docker run --rm -v marjin_backend_uploads:/datos -v "$PWD/respaldos:/b:ro" alpine \
-  sh -c "rm -rf /datos/uploads/* && tar -xzf /b/marjin_MARCA_archivos.tar.gz -C /tmp && cp -a /tmp/uploads/. /datos/ && chown -R 10001:10001 /datos"
+  sh -c "rm -rf /datos/* && tar -xzf /b/marjin_${MARCA}_archivos.tar.gz -C /tmp && cp -a /tmp/uploads/. /datos/ && chown -R 10001:10001 /datos"
 
-docker compose start backend tareas
+docker compose start backend
 ```
 
 Para recuperar una VM perdida: instala una nueva (sección 4), copia el `.env` y los respaldos guardados fuera de la VM antes de ejecutar `iniciar.sh`, y aplica este procedimiento. Guarda una copia del `.env`: contiene la `SECRET_KEY`.
+
+## 9b. Pasar la base de Docker al servidor
+
+Solo para instalaciones anteriores, que tenían PostgreSQL en el contenedor `db`. Hazlo **antes** de actualizar el código, con los contenedores antiguos en marcha:
+
+1. Pausa la actualización automática: `sudo systemctl stop marjin-actualizacion.timer`.
+2. Respalda: `docker compose exec respaldo bash /respaldar.sh una-vez` y comprueba que los dos archivos están en `respaldos/`.
+3. Instala PostgreSQL en el servidor (sección 4.1) y actualiza el código con `git pull --ff-only`.
+4. En `.env`, sustituye la línea `POSTGRES_PASSWORD=...` por estas y conserva `SECRET_KEY`:
+
+   ```text
+   DB_HOST=host.docker.internal
+   DB_PORT=5432
+   DB_NAME=marjin
+   DB_USER=marjin
+   DB_PASSWORD=la-misma-clave-que-tenía-POSTGRES_PASSWORD
+   ```
+
+5. Ejecuta `docker compose rm -sf backend` y después `bash iniciar.sh`. Crea la base nueva y retira los contenedores antiguos; los documentos se conservan.
+6. Restaura **solo la base de datos** del paso 2 (sección 9), comprueba los datos y reactiva: `sudo systemctl start marjin-actualizacion.timer`.
+
+El volumen antiguo `marjin_postgres_data` no se borra. Elimínalo solo cuando hayas comprobado que todo está en la base nueva.
 
 ## 10. Comandos de uso diario (en `~/Marjin/docker`)
 
@@ -233,9 +263,10 @@ Para recuperar una VM perdida: instala una nueva (sección 4), copia el `.env` y
 | Estado | `docker compose ps` |
 | Registro de la API | `docker compose logs -f backend` |
 | Reiniciar la API | `docker compose restart backend` |
-| Tareas diarias (registro) | `docker compose logs --tail 30 tareas` |
-| Ejecutar las tareas ahora | `docker compose exec backend python -m app.jobs.vencimientos_job` y `... vencimientos_sri_job` |
-| Detener todo | `docker compose stop` |
+| Tareas diarias (registro) | `journalctl -u marjin-docker-tareas -n 30 --no-pager` |
+| Ejecutar las tareas ahora | `bash tareas-diarias.sh` |
+| Cambiar las horas | `sudo HORA_TAREAS=06:30 HORA_RESPALDO=01:00 bash instalar-tareas-servidor.sh` (`iniciar.sh` vuelve a poner 07:00 y 02:00) |
+| Detener la API | `docker compose stop` |
 | Espacio usado por Docker | `docker system df` |
 
 ## 11. Problemas frecuentes
@@ -245,17 +276,17 @@ Para recuperar una VM perdida: instala una nueva (sección 4), copia el `.env` y
 | `permission denied` al usar `docker` | Falta el grupo: `sudo usermod -aG docker $USER` y volver a iniciar sesión. |
 | `iniciar.sh` falla al construir | Sin internet en la VM-SERVIDOR (necesita descargar imágenes y paquetes). |
 | «`\r`: orden no encontrada» | Finales de línea de Windows: `sed -i 's/\r$//' *.sh`. |
-| `backend` reinicia en bucle | `docker compose logs backend`: normalmente un error de migración o de conexión a la base. |
+| `backend` reinicia en bucle | `docker compose logs backend`: normalmente un error de migración o de conexión a la base. Para la conexión, revisa `systemctl status postgresql` y la regla de `ufw` del puerto 5432 (sección 4.3). |
 | El escritorio no conecta | URL con `localhost`, IP errónea, adaptador NAT o firewall. Prueba `/docs` en el navegador de la VM-CLIENTE. |
 | Se pierden documentos al actualizar | Se cambió el nombre del proyecto o se ejecutó `docker compose down -v` (borra los volúmenes). Nunca uses `-v`. |
 | Todos deben iniciar sesión otra vez | Cambió `SECRET_KEY`. Es esperado. |
-| La hora de respaldos/tareas es incorrecta | Revisa `TZ` en `.env` y reinicia: `docker compose up -d`. |
+| La hora de respaldos/tareas es incorrecta | Es la hora del servidor: `sudo timedatectl set-timezone America/Guayaquil`. |
 
 ## 12. Dónde queda cada cosa
 
 | Elemento | Ubicación |
 | --- | --- |
 | Configuración y claves | `~/Marjin/docker/.env` (confidencial) |
-| Base de datos | Volumen Docker `marjin_postgres_data` |
+| Base de datos | PostgreSQL del servidor, base `marjin` |
 | Documentos y avatares | Volumen Docker `marjin_backend_uploads` |
 | Respaldos | `~/Marjin/docker/respaldos/` |

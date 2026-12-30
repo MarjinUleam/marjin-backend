@@ -42,10 +42,9 @@ try {
         exit 0
     }
 
-    $corriendo = docker compose ps --status running respaldo
-    if ($corriendo -match 'respaldo') {
+    if (docker compose ps -a -q backend) {
         Log 'Respaldo previo...'
-        docker compose exec -T respaldo bash /respaldar.sh una-vez *> (Join-Path $estado 'respaldo.log')
+        powershell -NoProfile -ExecutionPolicy Bypass -File .\respaldar.ps1 *> $null
         if ($LASTEXITCODE -ne 0) { Log "ERROR: el respaldo previo falló; no se actualiza. Ver $estado\respaldo.log"; exit 1 }
     }
 
@@ -62,7 +61,7 @@ try {
         return $false
     }
 
-    Log 'Reconstruyendo contenedores...'
+    Log 'Reconstruyendo la API...'
     docker compose up -d --build *> (Join-Path $estado 'build.log')
     if (($LASTEXITCODE -eq 0) -and (EsperarApi)) {
         Log "Actualizado a $($remoto.Substring(0,7))."

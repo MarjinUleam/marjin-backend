@@ -39,14 +39,13 @@ if git_ diff --quiet "$LOCAL" "$REMOTO" -- . ':(exclude)docs' ':(exclude)LICENSE
     exit 0
 fi
 
-if docker compose ps --status running respaldo 2>/dev/null | grep -q respaldo; then
+if [ -n "$(docker compose ps -a -q backend 2>/dev/null)" ]; then
     log "Respaldo previo..."
-    docker compose exec -T respaldo bash /respaldar.sh una-vez >"$ESTADO/respaldo.log" 2>&1 \
+    bash respaldar.sh >"$ESTADO/respaldo.log" 2>&1 \
         || { log "ERROR: el respaldo previo falló; no se actualiza. Ver $ESTADO/respaldo.log"; exit 1; }
 fi
 
 git_ merge -q --ff-only "$REMOTO" || { log "ERROR: merge falló"; exit 1; }
-sed -i 's/\r$//' tareas-diarias.sh respaldar.sh iniciar.sh actualizar-auto.sh 2>/dev/null || true
 
 PUERTO="$(grep -E '^BACKEND_PORT=' .env 2>/dev/null | cut -d= -f2)"; PUERTO="${PUERTO:-8000}"
 esperar_api() {
@@ -57,7 +56,7 @@ esperar_api() {
     return 1
 }
 
-log "Reconstruyendo contenedores..."
+log "Reconstruyendo la API..."
 if docker compose up -d --build >"$ESTADO/build.log" 2>&1 && esperar_api; then
     log "Actualizado a ${REMOTO:0:7}."
     docker image prune -f >/dev/null 2>&1 || true

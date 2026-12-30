@@ -42,23 +42,31 @@ def main():
         rol_gerente = db.query(Rol).filter(Rol.nombre == "gerente").first()
         rol_administrador = db.query(Rol).filter(Rol.nombre == "administrador").first()
 
-        _crear_usuario_inicial(db, rol_gerente, nombre="Gerente", cedula="0000000000", email="gerente@example.com")
-        _crear_usuario_inicial(db, rol_administrador, nombre="Administrador", cedula="0000000001", email="administrador@example.com")
+        # Los correos reales se pasan por el entorno: no se escriben aquí porque el repositorio es público.
+        _crear_usuario_inicial(db, rol_gerente, nombre="Gerente", cedula="0000000000",
+                               email=_correo("MARJIN_CORREO_GERENTE", "gerente@example.com"))
+        _crear_usuario_inicial(db, rol_administrador, nombre="Administrador", cedula="0000000001",
+                               email=_correo("MARJIN_CORREO_ADMINISTRADOR", "administrador@example.com"))
     finally:
         db.close()
 
 
+def _correo(variable: str, por_defecto: str) -> str:
+    # En minúsculas, como los guarda la API.
+    return (os.environ.get(variable, "").strip() or por_defecto).lower()
+
+
 def _crear_usuario_inicial(db, rol: Rol, nombre: str, cedula: str, email: str) -> None:
-    existe = db.query(Usuario).filter(Usuario.email == email).first()
+    existe = db.query(Usuario).filter((Usuario.email == email) | (Usuario.cedula == cedula)).first()
     if existe:
-        print(f"El usuario {email} ya existe, no se crea de nuevo.")
+        print(f"El usuario {existe.email} ya existe, no se crea de nuevo.")
         return
 
     # Contraseña inicial de prueba: 12345678. Es pública (está en el código), por eso
     # la cuenta queda obligada a cambiarla en el primer inicio de sesión. Para usar
     # otra, define MARJIN_PASSWORD_INICIAL; con MARJIN_PASSWORD_INICIAL=aleatoria
     # se genera una distinta para cada cuenta.
-    password = os.environ.get("MARJIN_PASSWORD_INICIAL", "12345678")
+    password = os.environ.get("MARJIN_PASSWORD_INICIAL") or "12345678"
     if password == "aleatoria":
         password = secrets.token_urlsafe(9)
     usuario = Usuario(

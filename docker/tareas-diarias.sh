@@ -1,16 +1,13 @@
-#!/bin/sh
-# Ejecuta las tareas diarias de MARJIN todos los días a las 07:00 (hora de TZ).
-HORA="${HORA_TAREAS:-07:00}"
-cd /app || exit 1
-while true; do
-    ahora=$(date +%s)
-    proxima=$(date -d "today $HORA" +%s)
-    [ "$proxima" -le "$ahora" ] && proxima=$(date -d "tomorrow $HORA" +%s)
-    echo "Próxima ejecución: $(date -d "@$proxima" '+%F %T')"
-    sleep $((proxima - ahora))
-    echo "=== Tareas diarias $(date '+%F %T') ==="
-    # Si la primera falla, la segunda igual se ejecuta; ambas son idempotentes.
-    python -m app.jobs.vencimientos_job || echo "AVISO: vencimientos_job falló"
-    python -m app.jobs.vencimientos_sri_job || echo "AVISO: vencimientos_sri_job falló"
-    sleep 60
+#!/bin/bash
+# Tareas diarias de MARJIN: avisos de tareas por vencer y calendario SRI.
+# Las lanza el servidor a las 07:00 (temporizador marjin-docker-tareas; ver instalar-tareas-servidor.sh).
+# Manual:  bash tareas-diarias.sh
+set -u
+cd "$(dirname "$0")"
+FALLO=0
+echo "=== Tareas diarias $(date '+%F %T') ==="
+# Si la primera falla, la segunda igual se ejecuta; ambas son idempotentes.
+for tarea in vencimientos_job vencimientos_sri_job; do
+    docker compose exec -T backend python -m "app.jobs.$tarea" || { echo "ERROR: $tarea falló"; FALLO=1; }
 done
+exit "$FALLO"

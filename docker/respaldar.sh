@@ -1,44 +1,37 @@
 #!/bin/bash
-# Respaldo diario de MARJIN (contenedor "respaldo"): base de datos + archivos subidos.
-# Deja los archivos en ./respaldos del servidor. Para respaldo inmediato:
-#   docker compose exec respaldo bash /respaldar.sh una-vez
+# Respaldo de MARJIN: base de datos + archivos subidos. Deja las copias en ./respaldos.
+# Lo lanza el servidor a las 02:00 (temporizador marjin-docker-respaldo; ver instalar-tareas-servidor.sh).
+# Manual:  bash respaldar.sh
 set -u
-HORA="${HORA_RESPALDO:-02:00}"
-RET="${BACKUP_RETENTION_DAYS:-14}"
-DIR=/backups
+cd "$(dirname "$0")"
+. ./comun.sh
 umask 077
 
-hacer_respaldo() {
-    local ts bd arch
-    ts="$(date '+%Y-%m-%d_%H%M%S')"
-    bd="$DIR/marjin_${ts}_bd.dump"
-    arch="$DIR/marjin_${ts}_archivos.tar.gz"
-    echo "=== Respaldo $ts ==="
-    if pg_dump -Fc -f "$DIR/.tmp_bd" && pg_restore -l "$DIR/.tmp_bd" >/dev/null 2>&1 \
-        && [ "$(stat -c %s "$DIR/.tmp_bd")" -gt 1024 ]; then
-        mv "$DIR/.tmp_bd" "$bd"; echo "Base de datos: $(basename "$bd")"
-    else
-        rm -f "$DIR/.tmp_bd"; echo "ERROR: falló el respaldo de la base de datos"; return 1
-    fi
-    tar -czf "$DIR/.tmp_arch" -C /datos uploads 2>/dev/null
-    if [ $? -le 1 ] && tar -tzf "$DIR/.tmp_arch" >/dev/null 2>&1; then
-        mv "$DIR/.tmp_arch" "$arch"; echo "Archivos: $(basename "$arch")"
-    else
-        rm -f "$DIR/.tmp_arch"; echo "ERROR: falló el empaquetado de archivos"; return 1
-    fi
-    find "$DIR" -maxdepth 1 -name 'marjin_*' -mtime +"$RET" -delete
-    touch "$DIR/.ultimo_ok"
-    echo "Respaldo terminado."
-}
+[ -f .env ] || { echo "ERROR: falta .env; ejecuta antes iniciar.sh"; exit 1; }
+cargar_bd
+command -v pg_dump >/dev/null || { echo "ERROR: falta pg_dump (paquete postgresql-client)"; exit 1; }
+RET="$(leer_env BACKUP_RETENTION_DAYS 14)"
+DIR="$(pwd)/respaldos"
+mkdir -p "$DIR"
+TS="$(date '+%Y-%m-%d_%H%M%S')"
+TMP="$(mktemp -d "$DIR/.tmp_XXXXXX")" || exit 1
+trap 'rm -rf "$TMP"' EXIT
 
-if [ "${1:-}" = "una-vez" ]; then hacer_respaldo; exit $?; fi
+echo "=== Respaldo $TS ==="
+if ! pg_dump -w -Fc -f "$TMP/bd" || ! pg_restore -l "$TMP/bd" >/dev/null || [ "$(stat -c %s "$TMP/bd")" -le 1024 ]; then
+    echo "ERROR: falló el respaldo de la base de datos"; exit 1
+fi
 
-while true; do
-    ahora=$(date +%s)
-    proxima=$(date -d "today $HORA" +%s)
-    [ "$proxima" -le "$ahora" ] && proxima=$(date -d "tomorrow $HORA" +%s)
-    echo "Próximo respaldo: $(date -d "@$proxima" '+%F %T')"
-    sleep $((proxima - ahora))
-    hacer_respaldo
-    sleep 60
-done
+# "compose cp" funciona aunque la API esté detenida.
+if ! docker compose cp backend:/app/uploads "$TMP/" >/dev/null || [ ! -d "$TMP/uploads" ]; then
+    echo "ERROR: no se pudieron copiar los archivos subidos"; exit 1
+fi
+if ! tar -czf "$TMP/archivos" -C "$TMP" uploads || ! tar -tzf "$TMP/archivos" >/dev/null; then
+    echo "ERROR: falló el empaquetado de archivos"; exit 1
+fi
+
+mv "$TMP/bd" "$DIR/marjin_${TS}_bd.dump" && mv "$TMP/archivos" "$DIR/marjin_${TS}_archivos.tar.gz" \
+    || { echo "ERROR: no se pudieron guardar las copias"; exit 1; }
+find "$DIR" -maxdepth 1 -name 'marjin_*' -mtime +"$RET" -delete
+touch "$DIR/.ultimo_ok"
+echo "Respaldo terminado: marjin_${TS}_bd.dump y marjin_${TS}_archivos.tar.gz"
