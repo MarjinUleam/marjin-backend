@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.validaciones import texto_obligatorio, texto_opcional
+
 TipoCuenta = Literal["caja", "banco"]
 TipoMovimiento = Literal["ingreso", "egreso"]
 # "deposito", "retiro" y "transferencia" no se eligen a mano: los pone el sistema al
@@ -12,9 +14,9 @@ ConceptoMovimiento = Literal["cobro", "gasto", "otro"]
 
 
 class CuentaBase(BaseModel):
-    nombre: str = Field(min_length=1, max_length=100)
+    nombre: texto_obligatorio(100)
     tipo: TipoCuenta
-    numero: str | None = Field(default=None, max_length=50)
+    numero: texto_opcional(50) = None
 
 
 class CuentaCrear(CuentaBase):
@@ -22,8 +24,8 @@ class CuentaCrear(CuentaBase):
 
 
 class CuentaEditar(BaseModel):
-    nombre: str | None = Field(default=None, min_length=1, max_length=100)
-    numero: str | None = Field(default=None, max_length=50)
+    nombre: texto_obligatorio(100) | None = None
+    numero: texto_opcional(50) = None
     saldo_inicial: Decimal | None = Field(default=None, max_digits=12, decimal_places=2)
     activa: bool | None = None
 
@@ -70,7 +72,7 @@ class TransferenciaCrear(BaseModel):
 
 
 class MovimientoAnular(BaseModel):
-    motivo: str = Field(min_length=3, max_length=500)
+    motivo: texto_obligatorio(500, minimo=3)
 
 
 class MovimientoRespuesta(BaseModel):

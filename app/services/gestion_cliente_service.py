@@ -3,6 +3,7 @@ from decimal import Decimal
 from fastapi import HTTPException
 from sqlalchemy.orm import joinedload
 from sqlalchemy.exc import IntegrityError
+from app.core.fechas import validar_fecha_dinero
 from app.models.auditoria import Auditoria
 from app.models.cliente import Cliente
 from app.models.gestion_cliente import NotaCliente, CargoMensual, ReciboMensual
@@ -81,8 +82,7 @@ def definir_cargo(db, usuario, cliente_id, anio, mes, datos):
 
 def registrar_cobro(db, usuario, cliente_id, anio, mes, datos):
     _bloquear_cliente(db, usuario, cliente_id, anio, mes)
-    if datos.fecha > date.today():
-        raise HTTPException(400, "La fecha de recepción no puede estar en el futuro")
+    validar_fecha_dinero(datos.fecha)
     existente = db.query(ReciboMensual).filter_by(solicitud_id=str(datos.solicitud_id)).first()
     cargo = db.query(CargoMensual).filter_by(cliente_id=cliente_id, anio=anio, mes=mes).first()
     if existente:

@@ -2,8 +2,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.validaciones import exigir_no_nulos, texto_obligatorio, texto_opcional
 from app.schemas.cliente import MedioDeclaracion
 
 TipoTarea = Literal["declaracion", "retiro", "deposito", "otro"]
@@ -18,6 +19,8 @@ class TareaBase(BaseModel):
 
 
 class TareaCrear(TareaBase):
+    titulo: texto_obligatorio(200)
+    descripcion: texto_opcional(5000) = None
     # Nulo para un retiro, un depósito u otro servicio sin cliente registrado;
     # una declaración sí lo exige siempre (se valida en tarea_service).
     cliente_id: int | None = None
@@ -38,11 +41,15 @@ class TareaCrear(TareaBase):
 
 
 class TareaEditar(BaseModel):
-    titulo: str | None = None
-    descripcion: str | None = None
+    titulo: texto_obligatorio(200) | None = None
+    descripcion: texto_opcional(5000) = None
     fecha_vencimiento: date | None = None
     categoria_id: int | None = None
     clasificacion: Clasificacion | None = None
+
+    @model_validator(mode="after")
+    def conservar_obligatorios(self):
+        return exigir_no_nulos(self, "titulo", "clasificacion")
 
 
 class TareaCambiarEstado(BaseModel):
@@ -63,16 +70,16 @@ class TareaDeclarar(TareaObservacion):
 class TareaReasignar(BaseModel):
     nuevo_usuario_id: int
     # Obligatorio para todos: es lo que deja la trazabilidad de por qué cambió de manos.
-    motivo: str = Field(min_length=3, max_length=500)
+    motivo: texto_obligatorio(500, minimo=3)
 
 
 class TareaChecklist(BaseModel):
     """Los 4 pasos de una declaración de IVA, en texto libre (ver Tarea)."""
 
-    paso_compras_subidas: str | None = None
-    paso_facturas_descargadas: str | None = None
-    paso_ventas_registradas: str | None = None
-    paso_retenciones: str | None = None
+    paso_compras_subidas: texto_opcional(150) = None
+    paso_facturas_descargadas: texto_opcional(150) = None
+    paso_ventas_registradas: texto_opcional(150) = None
+    paso_retenciones: texto_opcional(150) = None
 
 
 class PersonaAportante(BaseModel):
@@ -151,7 +158,7 @@ class HistorialRespuesta(BaseModel):
 
 
 class ComentarioCrear(BaseModel):
-    comentario: str
+    comentario: texto_obligatorio(2000)
 
 
 class ComentarioRespuesta(BaseModel):

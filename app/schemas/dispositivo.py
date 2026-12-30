@@ -1,12 +1,16 @@
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict
+
+from app.core.validaciones import texto_obligatorio, texto_opcional
 
 
 class DispositivoRegistrar(BaseModel):
-    tipo_dispositivo: str  # "escritorio" | "movil"
-    identificador: str  # UUID generado por la app al instalarse
-    nombre: str | None = None
+    tipo_dispositivo: Literal["escritorio", "movil"]
+    identificador: texto_obligatorio(255)  # UUID generado por la app al instalarse
+    nombre: texto_opcional(100) = None
 
 
 class DispositivoRespuesta(BaseModel):
@@ -22,7 +26,7 @@ class DispositivoRespuesta(BaseModel):
 
 
 class ConfiguracionLocalGuardar(BaseModel):
-    clave: str
+    clave: texto_obligatorio(100)
     valor: str | None = None
 
 

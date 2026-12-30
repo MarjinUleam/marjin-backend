@@ -18,6 +18,8 @@ def subir_documento(
 ) -> DocumentoAdjunto:
     obtener_tarea_o_404(db, tarea_id, usuario_actual)  # valida acceso
 
+    if nombre_original and len(nombre_original) > 255:  # se recorta por delante para conservar la extensión
+        nombre_original = "…" + nombre_original[-254:]
     documento = DocumentoAdjunto(
         tarea_id=tarea_id,
         usuario_id=usuario_actual.id,

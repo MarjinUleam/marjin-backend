@@ -1,4 +1,6 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr
+
+from app.core.validaciones import Password, texto_opcional
 
 
 class LoginRequest(BaseModel):
@@ -34,5 +36,5 @@ class MiPerfilEditar(BaseModel):
     A propósito NO incluye email ni rol_id: eso solo lo puede cambiar el
     Administrador vía /usuarios/{id}, para que nadie se auto-asigne otro rol.
     """
-    password: str | None = Field(default=None, min_length=6)
-    numero_telefonico: str | None = None
+    password: Password | None = None
+    numero_telefonico: texto_opcional(20) = None

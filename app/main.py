@@ -1,8 +1,12 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import DataError, IntegrityError
 
 from app.core.storage import CARPETA_ARCHIVOS
+from app.core.validaciones import mensaje_de_errores
 from app.api import routes_gestion_cliente, routes_resumen_gerente
 from app.api import (
     routes_avances,
@@ -46,6 +50,25 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+def datos_invalidos(_: Request, error: RequestValidationError):
+    """`detail` es siempre un texto: el escritorio lo muestra tal cual."""
+    return JSONResponse(status_code=422, content={"detail": mensaje_de_errores(error.errors())})
+
+
+# Última red: lo que ninguna regla detectó antes y rechazó la base de datos es
+# un dato incorrecto, no un fallo del servidor.
+@app.exception_handler(IntegrityError)
+def conflicto_de_datos(_: Request, error: IntegrityError):
+    return JSONResponse(status_code=409, content={"detail": "Los datos se repiten o hacen referencia a un registro que no existe"})
+
+
+@app.exception_handler(DataError)
+def dato_fuera_de_rango(_: Request, error: DataError):
+    return JSONResponse(status_code=400, content={"detail": "Algún dato es demasiado largo o está fuera del rango permitido"})
+
 
 app.include_router(routes_avances.router)
 app.include_router(routes_auth.router)

@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.fechas import hoy_ecuador
+from app.core.fechas import FECHA_MINIMA, hoy_ecuador
 from app.models.auditoria import Auditoria
 from app.models.cuadre_caja import CuadreCaja
 from app.models.cuenta_dinero import CuentaDinero
@@ -20,6 +20,8 @@ CERO = Decimal("0")
 def _validar_fecha(fecha: date) -> None:
     if fecha > hoy_ecuador():
         raise HTTPException(400, "No se puede cuadrar un día que todavía no llega")
+    if fecha < FECHA_MINIMA:
+        raise HTTPException(400, "Revisa el año de la fecha")
 
 
 def _sumas(db: Session, *condiciones) -> dict[tuple[int, str], Decimal]:
@@ -80,6 +82,8 @@ def guardar(db: Session, fecha: date, cuenta_id: int, datos: CuadreGuardar, usua
     cuenta = next((c for c in obtener_dia(db, fecha).cuentas if c.cuenta_id == cuenta_id), None)
     if cuenta is None:
         raise HTTPException(404, "Cuenta no encontrada")
+    if cuenta.tipo == "caja" and datos.saldo_contado < 0:
+        raise HTTPException(400, "El efectivo contado en caja no puede ser negativo")
     observacion = (datos.observacion or "").strip() or None
     diferencia = datos.saldo_contado - cuenta.saldo_sistema
     if diferencia and not observacion:

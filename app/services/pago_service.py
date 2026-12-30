@@ -145,10 +145,19 @@ def marcar_pago(db: Session, pago_id: int, nuevo_estado: str, usuario_actual: Us
                 detail="Solo el Gerente puede confirmar un pago como pagado.",
             )
 
+    elif not puede(usuario_actual, "confirmar_pagos"):
+        # Deshacer una confirmación exige el mismo permiso que confirmarla.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo el Gerente puede devolver un pago a pendiente.",
+        )
+    if pago.estado == nuevo_estado:
+        return _pago_respuesta(pago)  # doble clic: no repite la fecha ni la notificación
+
     pago.estado = nuevo_estado
     pago.marcado_por_id = usuario_actual.id
-    if nuevo_estado == "pagado":
-        pago.fecha_pago = datetime.now(timezone.utc)
+    # Un pago pendiente no tiene fecha de pago: si la conservara, saldría en los reportes por fecha.
+    pago.fecha_pago = datetime.now(timezone.utc) if nuevo_estado == "pagado" else None
     pago = pago_repository.guardar(db, pago)
 
     if nuevo_estado == "pagado":

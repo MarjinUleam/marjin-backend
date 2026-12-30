@@ -10,6 +10,7 @@ from app.core.fechas import hoy_ecuador, validar_fecha_tarea
 from app.core.permisos import puede
 from app.models.auditoria import Auditoria
 from app.models.calendario_vencimiento import CalendarioVencimientoSRI
+from app.models.categoria_tarea import CategoriaTarea
 from app.models.cliente import Cliente
 from app.models.cuenta_dinero import CuentaDinero
 from app.models.historial_tarea import HistorialTarea
@@ -218,6 +219,14 @@ def _validar_es_trabajador_activo(db: Session, usuario_id: int) -> Usuario:
     return usuario
 
 
+def _validar_categoria(db: Session, categoria_id: int | None) -> None:
+    if categoria_id is None:
+        return
+    categoria = db.get(CategoriaTarea, categoria_id)
+    if categoria is None or not categoria.activo:
+        raise HTTPException(400, "La tarea frecuente elegida no existe o está desactivada")
+
+
 def _validar_operacion_bancaria(db: Session, datos: TareaCrear) -> CuentaDinero | None:
     """
     Los retiros y depósitos son la "tarea frecuente estructurada" que pidió la
@@ -298,6 +307,7 @@ def crear_tarea(db: Session, datos: TareaCrear, usuario_actual: Usuario) -> Tare
         asignado = usuario_actual
 
     cuenta = _validar_operacion_bancaria(db, datos)
+    _validar_categoria(db, datos.categoria_id)
 
     datos_dict = datos.model_dump()
     # En un retiro/depósito, el monto de la operación (cuenta.monto_operacion)
@@ -446,6 +456,8 @@ def editar_tarea(db: Session, tarea_id: int, datos: TareaEditar, usuario_actual:
         if getattr(tarea, campo) != valor:
             if campo == "fecha_vencimiento":
                 validar_fecha_tarea(valor)
+            elif campo == "categoria_id":
+                _validar_categoria(db, valor)
             setattr(tarea, campo, valor)
             modificados.append(ETIQUETA_CAMPO.get(campo, campo))
 

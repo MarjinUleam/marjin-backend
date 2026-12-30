@@ -394,6 +394,6 @@ def enviar_revision(db, usuario, cliente_id, anio, mes):
             for gerente in gerentes:
                 db.add(Notificacion(usuario_destino_id=gerente.id, tipo="requisitos_listos",
                     referencia_id=tarea.id, referencia_tipo="tarea",
-                    mensaje=f'{usuario.nombre} envió a revisión "{tarea.titulo}" ({cliente.nombre_cliente})'))
+                    mensaje=f'{usuario.nombre} envió a revisión "{tarea.titulo}" ({cliente.nombre_cliente})'[:300]))
     db.commit()
     return obtener(db, usuario, cliente_id, anio, mes)

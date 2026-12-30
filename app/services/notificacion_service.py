@@ -16,6 +16,9 @@ def crear_notificacion(
     Se llama desde otros services (tareas, pagos) cuando ocurre un evento
     relevante, nunca directamente desde un router.
     """
+    # La columna admite 300 caracteres: un título y un motivo largos la superan juntos.
+    if len(mensaje) > 300:
+        mensaje = mensaje[:299] + "…"
     notificacion = Notificacion(
         usuario_destino_id=usuario_destino_id,
         tipo=tipo,

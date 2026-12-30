@@ -3,8 +3,10 @@ from datetime import date
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.fechas import validar_inicio_servicio
 from app.core.identificacion import es_documento_valido
 from app.core.permisos import puede
+from app.core.validaciones import validar_email_opcional, validar_nombre_cliente, validar_telefono_cliente
 from app.models.auditoria import Auditoria
 from app.models.cliente import Cliente
 from app.models.gestion_cliente import NotaCliente
@@ -17,6 +19,17 @@ from app.services import calendario_service, sri_service
 def _validar_documento(ruc_cedula: str | None) -> None:
     if not es_documento_valido(ruc_cedula):
         raise HTTPException(400, "El RUC o la cédula ingresados no son válidos")
+
+
+def _validar_documento_unico(db: Session, ruc_cedula: str, excepto_id: int | None = None) -> None:
+    existente = db.query(Cliente.id).filter_by(ruc_cedula=ruc_cedula).first()
+    if existente and existente.id != excepto_id:
+        raise HTTPException(409, "Ya existe un cliente con ese RUC o cédula")
+
+
+def _validar_tipo_contribuyente(ruc_cedula: str, tipo: str | None) -> None:
+    if tipo == "sociedad" and len(ruc_cedula) != 13:
+        raise HTTPException(400, "Una sociedad se registra con RUC, no con cédula")
 
 
 def _validar_dia_atencion(ruc_cedula: str, dia: int | None) -> None:
@@ -87,8 +100,12 @@ def crear_cliente(db: Session, datos: ClienteCrear, usuario_actual: Usuario) -> 
     if datos.equipo_responsable and datos.usuario_responsable_id is not None:
         raise HTTPException(400, "Selecciona una persona o Todo el equipo")
     _validar_documento(datos.ruc_cedula)
-    if db.query(Cliente.id).filter_by(ruc_cedula=datos.ruc_cedula).first():
-        raise HTTPException(409, "Ya existe un cliente con ese RUC o cédula")
+    _validar_documento_unico(db, datos.ruc_cedula)
+    validar_nombre_cliente(datos.nombre_cliente)
+    _validar_tipo_contribuyente(datos.ruc_cedula, datos.tipo_contribuyente)
+    validar_telefono_cliente(datos.telefono)
+    validar_email_opcional(datos.email)
+    validar_inicio_servicio(datos.inicio_servicio)
 
     campos = datos.model_dump(exclude={"usuario_responsable_id", "observacion"})
     if datos.regimen_tributario == "rimpe_negocio_popular" and datos.periodicidad_iva not in (None, "no_aplica"):
@@ -123,6 +140,15 @@ def editar_cliente(db: Session, cliente_id: int, datos: ClienteEditar, usuario_a
     # Solo si cambia: un cliente antiguo con documento inválido debe poder editarse.
     if "ruc_cedula" in datos_dict and datos_dict["ruc_cedula"] != cliente.ruc_cedula:
         _validar_documento(datos_dict["ruc_cedula"])
+        _validar_documento_unico(db, datos_dict["ruc_cedula"], excepto_id=cliente.id)
+    for campo, validar in (("nombre_cliente", validar_nombre_cliente), ("telefono", validar_telefono_cliente),
+                           ("email", validar_email_opcional), ("inicio_servicio", validar_inicio_servicio)):
+        if campo in datos_dict and datos_dict[campo] != getattr(cliente, campo):
+            validar(datos_dict[campo])
+    tipo = datos_dict.get("tipo_contribuyente", cliente.tipo_contribuyente)
+    documento = datos_dict.get("ruc_cedula", cliente.ruc_cedula)
+    if (tipo, documento) != (cliente.tipo_contribuyente, cliente.ruc_cedula):
+        _validar_tipo_contribuyente(documento, tipo)
     regimen = datos_dict.get("regimen_tributario", cliente.regimen_tributario)
     periodicidad = datos_dict.get("periodicidad_iva", cliente.periodicidad_iva)
     if regimen == "rimpe_negocio_popular" and periodicidad not in (None, "no_aplica"):

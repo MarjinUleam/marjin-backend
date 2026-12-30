@@ -1,6 +1,7 @@
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import IntegrityError
 
@@ -9,6 +10,7 @@ from app.core.deps import requerir_administrador, requerir_gerente_o_administrad
 from app.core.fechas import validar_fecha_nacimiento
 from app.core.identificacion import es_cedula_valida
 from app.core.security import hash_password
+from app.core.validaciones import validar_celular, validar_nombre_persona
 from app.models.auditoria import Auditoria
 from app.models.cliente import Cliente
 from app.models.comentario_tarea import ComentarioTarea
@@ -17,6 +19,7 @@ from app.models.documento_adjunto import DocumentoAdjunto
 from app.models.notificacion import Notificacion
 from app.models.pago import ComprobantePago, Pago
 from app.models.recurso_compartido import PermisoRecurso, RecursoCompartido
+from app.models.rol import Rol
 from app.models.tarea import Tarea
 from app.models.usuario import Usuario
 from app.schemas.usuario import (
@@ -33,6 +36,33 @@ router = APIRouter(prefix="/api/v1/usuarios", tags=["Usuarios"])
 def _validar_cedula(cedula: str | None) -> None:
     if not es_cedula_valida(cedula):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="La cédula ingresada no es válida")
+
+
+def _validar_datos_unicos(db: Session, *, email: str | None = None, cedula: str | None = None, excepto_id: int | None = None) -> None:
+    otros = db.query(Usuario.id).filter(Usuario.id != excepto_id) if excepto_id else db.query(Usuario.id)
+    if email is not None and otros.filter(func.lower(Usuario.email) == email.lower()).first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Ese correo ya está registrado")
+    if cedula is not None and otros.filter(Usuario.cedula == cedula).first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Esa cédula ya está registrada")
+
+
+def _validar_rol(db: Session, rol_id: int) -> None:
+    if db.get(Rol, rol_id) is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El rol elegido no existe")
+
+
+def _validar_nuevo_responsable(db: Session, usuario_id: int, nuevo: Usuario) -> None:
+    """Quien recibe clientes o tareas debe poder trabajar con ellos; el Administrador no los ve."""
+    if nuevo.rol.codigo in ("gerente", "trabajador"):
+        return
+    if (
+        db.query(Cliente.id).filter(Cliente.usuario_responsable_id == usuario_id).first()
+        or db.query(Tarea.id).filter(Tarea.usuario_asignado_id == usuario_id).first()
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Elige a un gerente o trabajador: un administrador no maneja clientes ni tareas",
+        )
 
 
 ROLES_PROTEGIDOS_DE_QUEDAR_EN_CERO = {
@@ -85,10 +115,12 @@ def crear_usuario(datos: UsuarioCrear, db: Session = Depends(get_db), usuario_ac
     Genera una contraseña temporal y la muestra al Administrador una sola
     vez para entregarla a la persona. Deberá cambiarla al iniciar sesión.
     """
-    existe = db.query(Usuario).filter(Usuario.email == datos.email).first()
-    if existe:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Ese correo ya está registrado")
+    datos.email = datos.email.lower()
+    validar_nombre_persona(datos.nombre)
     _validar_cedula(datos.cedula)
+    validar_celular(datos.numero_telefonico)
+    _validar_datos_unicos(db, email=datos.email, cedula=datos.cedula)
+    _validar_rol(db, datos.rol_id)
     validar_fecha_nacimiento(datos.fecha_nacimiento)
 
     password_temporal = secrets.token_urlsafe(9)
@@ -132,11 +164,20 @@ def editar_usuario(usuario_id: int, datos: UsuarioEditar, db: Session = Depends(
         _validar_no_es_el_unico_activo_del_rol(db, usuario, "cambiar el rol de")
 
     datos_dict = datos.model_dump(exclude_unset=True)
+    if "email" in datos_dict:
+        datos_dict["email"] = datos_dict["email"].lower()
+    if "rol_id" in datos_dict and datos_dict["rol_id"] != usuario.rol_id:
+        _validar_rol(db, datos_dict["rol_id"])
     # Solo si cambia: una cuenta antigua con cédula inválida debe poder editarse.
+    if "nombre" in datos_dict and datos_dict["nombre"] != usuario.nombre:
+        validar_nombre_persona(datos_dict["nombre"])
+    if "numero_telefonico" in datos_dict and datos_dict["numero_telefonico"] != usuario.numero_telefonico:
+        validar_celular(datos_dict["numero_telefonico"])
     if "cedula" in datos_dict and datos_dict["cedula"] != usuario.cedula:
         _validar_cedula(datos_dict["cedula"])
     if "fecha_nacimiento" in datos_dict and datos_dict["fecha_nacimiento"] != usuario.fecha_nacimiento:
         validar_fecha_nacimiento(datos_dict["fecha_nacimiento"])
+    _validar_datos_unicos(db, email=datos_dict.get("email"), cedula=datos_dict.get("cedula"), excepto_id=usuario.id)
 
     if "password" in datos_dict:
         password_plano = datos_dict.pop("password")
@@ -240,6 +281,7 @@ def reasignar_todo_usuario(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="El usuario destino no existe")
     if not nuevo_responsable.activo:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No puedes reasignar a un usuario inactivo")
+    _validar_nuevo_responsable(db, usuario_id, nuevo_responsable)
 
     clientes_reasignados = (
         db.query(Cliente)
@@ -303,6 +345,7 @@ def eliminar_usuario_forzado(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="El usuario destino no existe")
     if not nuevo_responsable.activo:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No puedes reasignar a un usuario inactivo")
+    _validar_nuevo_responsable(db, usuario_id, nuevo_responsable)
 
     nombre_usuario = usuario.nombre
     nid = datos.nuevo_responsable_id

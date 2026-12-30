@@ -1,8 +1,11 @@
-from fastapi import APIRouter, Depends, File, UploadFile
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user, requerir_permiso
+from app.core.validaciones import texto_obligatorio
 from app.core.storage import guardar_archivo
 from app.models.usuario import Usuario
 from app.schemas.recurso import PermisoCrear, PermisoRespuesta, RecursoRespuesta
@@ -18,7 +21,7 @@ def listar_recursos(db: Session = Depends(get_db), usuario: Usuario = Depends(ge
 
 @router.post("", response_model=RecursoRespuesta, status_code=201, dependencies=[Depends(requerir_permiso("plantillas_archivos"))])
 def subir_recurso(
-    nombre: str,
+    nombre: Annotated[texto_obligatorio(200), Query()],
     archivo: UploadFile = File(...),
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_current_user),

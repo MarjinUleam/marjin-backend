@@ -52,6 +52,10 @@ def otorgar_permiso(db: Session, recurso_id: int, usuario_id: int, tipo_permiso:
     if recurso is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recurso no encontrado")
 
+    usuario = db.get(Usuario, usuario_id)
+    if usuario is None or not usuario.activo:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selecciona un usuario activo")
+
     existente = (
         db.query(PermisoRecurso)
         .filter(PermisoRecurso.recurso_id == recurso_id, PermisoRecurso.usuario_id == usuario_id)

@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -15,7 +16,7 @@ class RecursoRespuesta(BaseModel):
 
 class PermisoCrear(BaseModel):
     usuario_id: int
-    tipo_permiso: str  # "lectura" | "edicion"
+    tipo_permiso: Literal["lectura", "edicion"]
 
 
 class PermisoRespuesta(PermisoCrear):

@@ -4,6 +4,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
 
+from app.core.validaciones import exigir_no_nulos, texto_obligatorio, texto_opcional
+
 TipoContribuyente = Literal["sociedad", "persona_natural"]
 RegimenTributario = Literal["general", "rimpe_emprendedor", "rimpe_negocio_popular", "por_confirmar"]
 
@@ -35,24 +37,33 @@ class ClienteBase(BaseModel):
 
 
 class ClienteCrear(ClienteBase):
+    nombre_cliente: texto_obligatorio(150)
+    ruc_cedula: texto_obligatorio(20)
+    sistema_facturacion: texto_opcional(150) = None
+    telefono: texto_opcional(20) = None
+    email: texto_opcional(150) = None
     usuario_responsable_id: int | None = None
     equipo_responsable: bool = False
     observacion: str | None = Field(default=None, max_length=5000)
 
 
 class ClienteEditar(BaseModel):
-    nombre_cliente: str | None = None
-    ruc_cedula: str | None = None
+    nombre_cliente: texto_obligatorio(150) | None = None
+    ruc_cedula: texto_obligatorio(20) | None = None
     tipo_contribuyente: TipoContribuyente | None = None
     regimen_tributario: RegimenTributario | None = None
     medio_declaracion: MedioDeclaracion = None
-    sistema_facturacion: str | None = None
-    telefono: str | None = None
-    email: str | None = None
+    sistema_facturacion: texto_opcional(150) = None
+    telefono: texto_opcional(20) = None
+    email: texto_opcional(150) = None
     inicio_servicio: date | None = None
     dia_atencion: int | None = Field(default=None, ge=1, le=28)
     tarifa_mensual: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     periodicidad_iva: Literal["mensual", "semestral", "no_aplica"] | None = None
+
+    @model_validator(mode="after")
+    def conservar_obligatorios(self):
+        return exigir_no_nulos(self, "nombre_cliente", "ruc_cedula")
 
 
 class ClienteReasignar(BaseModel):

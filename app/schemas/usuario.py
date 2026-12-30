@@ -1,8 +1,9 @@
 from datetime import date, datetime
 from typing import Literal
-from pydantic import BaseModel, EmailStr, ConfigDict, Field
+from pydantic import BaseModel, EmailStr, ConfigDict, model_validator
 
 from app.core.permisos import Permiso
+from app.core.validaciones import Password, exigir_no_nulos, texto_obligatorio, texto_opcional
 
 Genero = Literal["masculino", "femenino"]
 
@@ -29,7 +30,9 @@ class UsuarioCrear(UsuarioBase):
     # Hereda nombre, cedula y email. Solo definimos lo extra o lo que se vuelve obligatorio.
     # La contraseña temporal se genera al crear la cuenta y se muestra
     # una sola vez al Administrador para entregarla a la persona.
-    numero_telefonico: str
+    nombre: texto_obligatorio(100)
+    cedula: texto_obligatorio(20)
+    numero_telefonico: texto_obligatorio(20)
     rol_id: int
     permisos: list[Permiso] = []
 
@@ -39,21 +42,27 @@ class UsuarioReasignarTodo(BaseModel):
 
 
 class UsuarioEditar(BaseModel):
-    nombre: str | None = None
-    cedula: str | None = None
+    nombre: texto_obligatorio(100) | None = None
+    cedula: texto_obligatorio(20) | None = None
     email: EmailStr | None = None
-    numero_telefonico: str | None = None
+    numero_telefonico: texto_opcional(20) = None
     fecha_nacimiento: date | None = None
     rol_id: int | None = None
     genero: Genero | None = None
     permisos: list[Permiso] | None = None
-    password: str | None = Field(default=None, min_length=6)
+    password: Password | None = None
+
+    @model_validator(mode="after")
+    def conservar_obligatorios(self):
+        return exigir_no_nulos(self, "nombre", "cedula", "email", "rol_id")
 
 
 class UsuarioRespuesta(UsuarioBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    # Al leer no se vuelve a validar: un correo antiguo no debe impedir ver la lista.
+    email: str
     rol_id: int
     activo: bool
     avatar_url: str | None = None

@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class VencimientoRespuesta(BaseModel):
@@ -22,7 +22,7 @@ class VencimientoRespuesta(BaseModel):
 
 
 class GenerarVencimientosRequest(BaseModel):
-    anio: int
+    anio: int = Field(ge=2000, le=2100)
     cliente_id: int | None = None  # None = todos los clientes activos con RUC
 
 

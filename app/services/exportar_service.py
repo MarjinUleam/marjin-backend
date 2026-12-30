@@ -3,6 +3,7 @@ from datetime import date
 from sqlalchemy.orm import Session
 
 from app.core.csv_export import generar_csv
+from app.core.fechas import validar_rango
 from app.models.usuario import Usuario
 from app.services import cliente_service, pago_service, tarea_service
 
@@ -46,6 +47,7 @@ def exportar_pagos_csv(
     fecha_hasta: date | None = None,
 ) -> str:
     """Mismas reglas de visibilidad que GET /pagos: gerente ve todos, trabajador solo los de sus tareas."""
+    validar_rango(fecha_desde, fecha_hasta)
     pagos = pago_service.listar_pagos_visibles(db, usuario_actual, estado=None, fecha_desde=fecha_desde, fecha_hasta=fecha_hasta)
     columnas = [
         ("ID", lambda p: p.id),

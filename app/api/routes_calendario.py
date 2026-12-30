@@ -29,7 +29,7 @@ def listar_vencimientos(
     cliente_id: int | None = None,
     anio: int | None = None,
     tipo_declaracion: str | None = None,
-    proximos_dias: int | None = None,
+    proximos_dias: int | None = Query(default=None, ge=0, le=730),
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_current_user),
 ):

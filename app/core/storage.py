@@ -47,6 +47,8 @@ def guardar_archivo(
         )
 
     contenido = archivo.file.read(tamano_maximo_bytes + 1)
+    if not contenido:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El archivo está vacío.")
     if len(contenido) > tamano_maximo_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

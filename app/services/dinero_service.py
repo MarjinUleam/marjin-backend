@@ -7,7 +7,7 @@ from sqlalchemy import case, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.fechas import hoy_ecuador
+from app.core.fechas import hoy_ecuador, validar_fecha_dinero, validar_rango
 from app.core.permisos import puede
 from app.models.auditoria import Auditoria
 from app.models.cliente import Cliente
@@ -104,8 +104,15 @@ def _cuenta_activa_o_400(db: Session, cuenta_id: int) -> CuentaDinero:
     return cuenta
 
 
+def _validar_saldo_inicial(tipo: str, saldo_inicial: Decimal | None) -> None:
+    # Un banco puede estar sobregirado; en la caja solo hay efectivo.
+    if tipo == "caja" and saldo_inicial is not None and saldo_inicial < 0:
+        raise HTTPException(400, "El saldo inicial de la caja no puede ser negativo")
+
+
 def crear_cuenta(db: Session, datos: CuentaCrear, usuario_actual: Usuario) -> CuentaRespuesta:
     """Solo el Gerente (se valida en el router)."""
+    _validar_saldo_inicial(datos.tipo, datos.saldo_inicial)
     cuenta = CuentaDinero(**datos.model_dump())
     db.add(cuenta)
     try:
@@ -130,6 +137,8 @@ def editar_cuenta(db: Session, cuenta_id: int, datos: CuentaEditar, usuario_actu
     """
     cuenta = _cuenta_o_404(db, cuenta_id)
     cambios = datos.model_dump(exclude_unset=True)
+    if cambios.get("saldo_inicial") != cuenta.saldo_inicial:  # una cuenta antigua debe poder editarse
+        _validar_saldo_inicial(cuenta.tipo, cambios.get("saldo_inicial"))
     for campo, valor in cambios.items():
         if valor is None and campo in ("nombre", "saldo_inicial", "activa"):
             continue  # no se pueden dejar en blanco
@@ -203,6 +212,7 @@ def _resolver_vinculos(
 
 def registrar_movimiento(db: Session, datos: MovimientoCrear, usuario_actual: Usuario) -> MovimientoDinero:
     exigir_maneja_dinero(usuario_actual)
+    validar_fecha_dinero(datos.fecha)
     if datos.concepto not in CONCEPTOS_POR_TIPO[datos.tipo]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -263,6 +273,7 @@ def _concepto_de_transferencia(origen: CuentaDinero, destino: CuentaDinero) -> s
 def registrar_transferencia(db: Session, datos: TransferenciaCrear, usuario_actual: Usuario) -> list[MovimientoDinero]:
     """Mueve dinero entre dos cuentas: un egreso en la de origen y un ingreso en la de destino, enlazados."""
     exigir_maneja_dinero(usuario_actual)
+    validar_fecha_dinero(datos.fecha)
     if datos.cuenta_origen_id == datos.cuenta_destino_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="La cuenta de origen y la de destino deben ser distintas")
     origen = _cuenta_activa_o_400(db, datos.cuenta_origen_id)
@@ -319,6 +330,7 @@ def listar_movimientos(
     anotó por ella).
     """
     exigir_maneja_dinero(usuario_actual)
+    validar_rango(desde, hasta)
     query = db.query(MovimientoDinero)
     # Cuadrar o anular exige ver el libro completo.
     if not (puede(usuario_actual, "cuadre") or puede(usuario_actual, "confirmar_pagos")):

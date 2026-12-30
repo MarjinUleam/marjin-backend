@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -39,7 +40,7 @@ class PagoRespuesta(BaseModel):
 
 
 class PagoMarcar(BaseModel):
-    estado: str  # "pagado" | "pendiente"
+    estado: Literal["pagado", "pendiente"]
 
 
 class PagoCrear(BaseModel):
